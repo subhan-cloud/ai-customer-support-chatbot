@@ -1,7 +1,7 @@
 import React from "react";
 import Image from "next/image";
 
-function ChatHeader() {
+function ChatHeader({ onNewChat }) {
   return (
     <header className="flex w-full items-center gap-3 border-b border-slate-200 bg-white px-4 py-3">
       {/* Chatbot image with online dot */}
@@ -23,6 +23,14 @@ function ChatHeader() {
         </h1>
         <p className="text-sm text-green-600">Online</p>
       </div>
+      
+      <button
+        onClick={onNewChat}
+        className="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700"
+      >
+        + New Chat
+      </button>
+      
     </header>
   );
 }

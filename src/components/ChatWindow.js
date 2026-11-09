@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
+import ChatHeader from "./ChatHeader";
+import ConversationSidebar from "./ConversationSidebar";
 
 function ChatWindow() {
   const [messages, setMessages] = useState([
@@ -13,88 +15,309 @@ function ChatWindow() {
   ]);
 
   const [isLoading, setIsLoading] = useState(false);
+  const [sessionId, setSessionId] = useState(null);
+  const [sessions, setSessions] = useState([]);
+  const [chatTitles, setChatTitles] = useState({});
+
+  useEffect(() => {
+    async function loadConversation() {
+      try {
+        let storedSessionId = localStorage.getItem("chatSessionId");
+
+        if (!storedSessionId) {
+          storedSessionId = crypto.randomUUID();
+          localStorage.setItem("chatSessionId", storedSessionId);
+        }
+
+        setSessionId(storedSessionId);
+
+        const sessions = JSON.parse(
+          localStorage.getItem("chatSessions") || "[]"
+        );
+
+        if (!sessions.includes(storedSessionId)) {
+          sessions.push(storedSessionId);
+
+          localStorage.setItem(
+            "chatSessions",
+            JSON.stringify(sessions)
+          );
+        }
+        setSessions(sessions);
+
+        const storedTitles = JSON.parse(
+          localStorage.getItem("chatTitles") || "{}"
+        );
+
+        setChatTitles(storedTitles);
+
+        const response = await fetch(
+          `/api/chat?sessionId=${storedSessionId}`
+        );
+
+        if (!response.ok) {
+          throw new Error("Failed to load conversation");
+        }
+
+        const data = await response.json();
+
+        const formattedMessages = data.messages.map((item) => ({
+          message: item.text,
+          sender: item.role === "user" ? "You" : "AI Assistant",
+        }));
+
+        if (formattedMessages.length > 0) {
+          setMessages(formattedMessages);
+        }
+      } catch (error) {
+        console.error("Conversation loading error:", error);
+      }
+    }
+
+    loadConversation();
+  }, []);
+
+  function handleNewChat() {
+    const newSessionId = crypto.randomUUID();
+
+    const sessions = JSON.parse(
+      localStorage.getItem("chatSessions") || "[]"
+    );
+
+    sessions.push(newSessionId);
+
+    localStorage.setItem(
+      "chatSessions",
+      JSON.stringify(sessions)
+    );
+
+    localStorage.setItem("chatSessionId", newSessionId);
+
+    setSessionId(newSessionId);
+
+    setSessions(sessions);
+
+    setMessages([
+      {
+        message: "Hello! How can I help you today?",
+        sender: "AI Assistant",
+      },
+    ]);
+  }
+
+  async function handleDeleteConversation(deletedSessionId) {
+
+    const confirmed = window.confirm(
+      "Are you sure you want to delete this conversation?"
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "DELETE",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sessionId: deletedSessionId,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to delete conversation");
+      }
+
+      const updatedSessions = sessions.filter(
+        (session) => session !== deletedSessionId
+      );
+
+      setSessions(updatedSessions);
+
+      localStorage.setItem(
+        "chatSessions",
+        JSON.stringify(updatedSessions)
+      );
+
+      if (deletedSessionId === sessionId) {
+        const newSessionId = crypto.randomUUID();
+
+        updatedSessions.push(newSessionId);
+
+        setSessions(updatedSessions);
+
+        localStorage.setItem(
+          "chatSessions",
+          JSON.stringify(updatedSessions)
+        );
+
+        localStorage.setItem("chatSessionId", newSessionId);
+        setSessionId(newSessionId);
+
+        setMessages([
+          {
+            message: "Hello! How can I help you today?",
+            sender: "AI Assistant",
+          },
+        ]);
+      }
+
+
+
+      const updatedTitles = { ...chatTitles };
+      delete updatedTitles[deletedSessionId];
+
+      setChatTitles(updatedTitles);
+
+      localStorage.setItem(
+        "chatTitles",
+        JSON.stringify(updatedTitles)
+      );
+
+    } catch (error) {
+      console.error("Delete error:", error);
+      alert("Could not delete conversation. Please try again.");
+    }
+  }
 
   async function handleSendMessage(text) {
-  if (!text.trim()) return;
+    if (!sessionId) return;
 
-  const conversationHistory = [
-  ...messages,
-  {
-    message: text,
-    sender: "You",
-  },
-].map((item) => ({
-  role: item.sender === "You" ? "user" : "model",
-  parts: [{ text: item.message }],
-}));
+    if (!text.trim()) return;
 
-  setMessages((previousMessages) => [
-    ...previousMessages,
-    {
-      message: text,
-      sender: "You",
-    },
-  ]);
-  
-  setIsLoading(true);
-  try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-  history: conversationHistory,
-}),
-    });
+    const updatedTitles = {
+      ...chatTitles,
+    };
 
-    if (!response.ok) {
-      throw new Error("Something went wrong!");
+    if (!updatedTitles[sessionId]) {
+      updatedTitles[sessionId] = text.slice(0, 30);
+
+      localStorage.setItem(
+        "chatTitles",
+        JSON.stringify(updatedTitles)
+      );
+
+      setChatTitles(updatedTitles);
     }
+
+    if (!chatTitles[sessionId]) {
+      chatTitles[sessionId] = text.slice(0, 30);
+
+      localStorage.setItem(
+        "chatTitles",
+        JSON.stringify(chatTitles)
+      );
+      setChatTitles(chatTitles);
+    }
+
+    const conversationHistory = [
+      ...messages,
+      {
+        message: text,
+        sender: "You",
+      },
+    ].map((item) => ({
+      role: item.sender === "You" ? "user" : "model",
+      parts: [{ text: item.message }],
+    }));
+
+    setMessages((previousMessages) => [
+      ...previousMessages,
+      {
+        message: text,
+        sender: "You",
+      },
+    ]);
+
+    setIsLoading(true);
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sessionId: sessionId,
+          history: conversationHistory,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Something went wrong!");
+      }
+
+      const data = await response.json();
+
+      setMessages((previousMessages) => [
+        ...previousMessages,
+        {
+          message: data.reply,
+          sender: "AI Assistant",
+        },
+      ]);
+    } catch (error) {
+      setMessages((previousMessages) => [
+        ...previousMessages,
+        {
+          message: "Sorry, something went wrong. Please try again.",
+          sender: "AI Assistant",
+        },
+      ]);
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleSelectConversation(selectedSessionId) {
+    setSessionId(selectedSessionId);
+
+    const response = await fetch(
+      `/api/chat?sessionId=${selectedSessionId}`
+    );
 
     const data = await response.json();
 
-    setMessages((previousMessages) => [
-      ...previousMessages,
-      {
-        message: data.reply,
-        sender: "AI Assistant",
-      },
-    ]);
-  } catch (error) {
-    setMessages((previousMessages) => [
-      ...previousMessages,
-      {
-        message: "Sorry, something went wrong. Please try again.",
-        sender: "AI Assistant",
-      },
-    ]);
-  }finally {
-   setIsLoading(false);
-}
-}
+    const formattedMessages = data.messages.map((item) => ({
+      message: item.text,
+      sender: item.role === "user" ? "You" : "AI Assistant",
+    }));
+
+    setMessages(formattedMessages);
+  }
 
   return (
-    <div className="flex flex-col gap-4">
-
-      {messages.map((item, index) => (
-      <ChatMessage
-        key={index}
-        message={item.message}
-        sender={item.sender}
+    <div className="flex h-full">
+      <ConversationSidebar
+        sessions={sessions}
+        activeSessionId={sessionId}
+        onSelectConversation={handleSelectConversation}
+        chatTitles={chatTitles}
+        onDeleteConversation={handleDeleteConversation}
       />
-    ))}
 
-    {isLoading && (
-  <p className="text-sm text-gray-500">
-    AI is typing...
-  </p>
-)}
-    
-      <ChatInput
-  onSend={handleSendMessage}
-  isLoading={isLoading}
-/>
+      <div className="flex flex-1 flex-col">
+        <ChatHeader onNewChat={handleNewChat} />
+
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
+          {messages.map((item, index) => (
+            <ChatMessage
+              key={index}
+              message={item.message}
+              sender={item.sender}
+            />
+          ))}
+
+          {isLoading && (
+            <p className="text-sm text-gray-500">AI is typing...</p>
+          )}
+        </div>
+
+        <div className="border-t border-gray-200 p-4">
+          <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
+        </div>
+      </div>
     </div>
   );
 }
