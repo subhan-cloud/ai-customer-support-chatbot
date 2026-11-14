@@ -1,23 +1,35 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import ChatMessage from "./ChatMessage";
 import ChatInput from "./ChatInput";
 import ChatHeader from "./ChatHeader";
 import ConversationSidebar from "./ConversationSidebar";
+import DeleteConfirmation from "./DeleteConfirmation";
+import Toast from "./Toast";
+import TypingIndicator from "./TypingIndicator";
+
 
 function ChatWindow() {
   const [messages, setMessages] = useState([
     {
-      message: "Hello! How can I help you today?",
-      sender: "AI Assistant",
-    },
+  message: "Here is a JavaScript example:\n\n```javascript\nfunction greet() {\n  console.log('Hello World!');\n}\n```",
+  sender: "AI Assistant",
+}
   ]);
 
   const [isLoading, setIsLoading] = useState(false);
   const [sessionId, setSessionId] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [chatTitles, setChatTitles] = useState({});
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [selectedSessionId, setSelectedSessionId] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const messagesEndRef = useRef(null);
+  const [toast, setToast] = useState({
+    message: "",
+    type: "",
+  });
 
   useEffect(() => {
     async function loadConversation() {
@@ -77,6 +89,25 @@ function ChatWindow() {
     loadConversation();
   }, []);
 
+  useEffect(() => {
+    if (!toast.message) return;
+
+    const timer = setTimeout(() => {
+      setToast({
+        message: "",
+        type: "",
+      });
+    }, 3000);
+
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({
+      behavior: "smooth",
+    });
+  }, [messages, isLoading]);
+
   function handleNewChat() {
     const newSessionId = crypto.randomUUID();
 
@@ -106,15 +137,6 @@ function ChatWindow() {
   }
 
   async function handleDeleteConversation(deletedSessionId) {
-
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this conversation?"
-    );
-
-    if (!confirmed) {
-      return;
-    }
-
     try {
       const response = await fetch("/api/chat", {
         method: "DELETE",
@@ -171,6 +193,11 @@ function ChatWindow() {
 
       setChatTitles(updatedTitles);
 
+      setToast({
+        message: "Conversation deleted successfully!",
+        type: "success",
+      });
+
       localStorage.setItem(
         "chatTitles",
         JSON.stringify(updatedTitles)
@@ -178,7 +205,10 @@ function ChatWindow() {
 
     } catch (error) {
       console.error("Delete error:", error);
-      alert("Could not delete conversation. Please try again.");
+      setToast({
+        message: "Could not delete conversation. Please try again.",
+        type: "error",
+      });
     }
   }
 
@@ -287,6 +317,28 @@ function ChatWindow() {
     setMessages(formattedMessages);
   }
 
+  function handleDeleteClick(sessionId) {
+    setSelectedSessionId(sessionId);
+    setIsDeleteModalOpen(true);
+  }
+
+  function handleCancelDelete() {
+    setIsDeleteModalOpen(false);
+    setSelectedSessionId(null);
+  }
+
+  async function handleConfirmDelete() {
+    setIsDeleting(true);
+
+    try {
+      await handleDeleteConversation(selectedSessionId);
+
+      handleCancelDelete();
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   return (
     <div className="flex h-full">
       <ConversationSidebar
@@ -294,13 +346,26 @@ function ChatWindow() {
         activeSessionId={sessionId}
         onSelectConversation={handleSelectConversation}
         chatTitles={chatTitles}
-        onDeleteConversation={handleDeleteConversation}
+        onDeleteConversation={handleDeleteClick}
       />
+      <DeleteConfirmation
+        isOpen={isDeleteModalOpen}
+        onCancel={handleCancelDelete}
+        onConfirm={handleConfirmDelete}
+        isDeleting={isDeleting}
+      />
+      {toast.message && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast({ message: "", type: "" })}
+        />
+      )}
 
       <div className="flex flex-1 flex-col">
         <ChatHeader onNewChat={handleNewChat} />
 
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
           {messages.map((item, index) => (
             <ChatMessage
               key={index}
@@ -309,10 +374,12 @@ function ChatWindow() {
             />
           ))}
 
-          {isLoading && (
-            <p className="text-sm text-gray-500">AI is typing...</p>
-          )}
+          {isLoading && <TypingIndicator />}
+
+          <div ref={messagesEndRef}></div>
         </div>
+
+
 
         <div className="border-t border-gray-200 p-4">
           <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
