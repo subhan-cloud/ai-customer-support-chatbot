@@ -16,6 +16,7 @@ export async function POST(request) {
     const history = body.history;
     const sessionId = body.sessionId;
     const regenerate = body.regenerate || false;
+    const edit = body.edit || false;
 
     const response = await ai.models.generateContent({
       model: "gemini-3.5-flash-lite",
@@ -33,13 +34,25 @@ export async function POST(request) {
       });
     }
 
-    if (regenerate) {
+  if (regenerate) {
   conversation.messages.pop();
 
   conversation.messages.push({
     role: "model",
     text: response.text,
   });
+
+} else if (edit) {
+  conversation.messages = history.map((item) => ({
+    role: item.role,
+    text: item.parts[0].text,
+  }));
+
+  conversation.messages.push({
+    role: "model",
+    text: response.text,
+  });
+
 } else {
   const latestUserMessage = history[history.length - 1];
 

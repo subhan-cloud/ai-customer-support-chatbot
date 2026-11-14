@@ -26,6 +26,8 @@ function ChatWindow() {
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const messagesEndRef = useRef(null);
+  const [editMessage, setEditMessage] = useState(null);
+  const [editingIndex, setEditingIndex] = useState(null);
   const [toast, setToast] = useState({
     message: "",
     type: "",
@@ -242,24 +244,30 @@ function ChatWindow() {
       setChatTitles(chatTitles);
     }
 
-    const conversationHistory = [
+    const isEditing = editingIndex !== null;
+
+const updatedMessages = isEditing
+  ? [
+      ...messages.slice(0, editingIndex),
+      {
+        message: text,
+        sender: "You",
+      },
+    ]
+  : [
       ...messages,
       {
         message: text,
         sender: "You",
       },
-    ].map((item) => ({
-      role: item.sender === "You" ? "user" : "model",
-      parts: [{ text: item.message }],
-    }));
+    ];
 
-    setMessages((previousMessages) => [
-      ...previousMessages,
-      {
-        message: text,
-        sender: "You",
-      },
-    ]);
+const conversationHistory = updatedMessages.map((item) => ({
+  role: item.sender === "You" ? "user" : "model",
+  parts: [{ text: item.message }],
+}));
+
+setMessages(updatedMessages);
 
     setIsLoading(true);
     try {
@@ -271,6 +279,7 @@ function ChatWindow() {
         body: JSON.stringify({
           sessionId: sessionId,
           history: conversationHistory,
+          edit: isEditing,
         }),
       });
 
@@ -287,6 +296,8 @@ function ChatWindow() {
           sender: "AI Assistant",
         },
       ]);
+      setEditMessage(null);
+setEditingIndex(null);
     } catch (error) {
       setMessages((previousMessages) => [
         ...previousMessages,
@@ -301,49 +312,55 @@ function ChatWindow() {
   }
 
   async function handleRegenerate(index) {
-  if (!sessionId || isLoading) return;
+    if (!sessionId || isLoading) return;
 
-  const conversationHistory = messages
-    .slice(0, index)
-    .map((item) => ({
-      role: item.sender === "You" ? "user" : "model",
-      parts: [{ text: item.message }],
-    }));
+    const conversationHistory = messages
+      .slice(0, index)
+      .map((item) => ({
+        role: item.sender === "You" ? "user" : "model",
+        parts: [{ text: item.message }],
+      }));
 
-  setIsLoading(true);
+    setIsLoading(true);
+    console.log("Regeneration started");
 
-  try {
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        sessionId: sessionId,
-        history: conversationHistory,
-        regenerate: true,
-      }),
-    });
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sessionId: sessionId,
+          history: conversationHistory,
+          regenerate: true,
+        }),
+      });
 
-    if (!response.ok) {
-      throw new Error("Regeneration failed");
+      if (!response.ok) {
+        throw new Error("Regeneration failed");
+      }
+
+      const data = await response.json();
+
+      setMessages((previousMessages) =>
+        previousMessages.map((item, i) =>
+          i === index
+            ? { ...item, message: data.reply }
+            : item
+        )
+      );
+    } catch (error) {
+      console.error("Regeneration error:", error);
+      setToast({
+    message: "AI is temporarily busy. Please try again.",
+    type: "error",
+  });
+    } finally {
+      console.log("Regeneration finished");
+      setIsLoading(false);
     }
-
-    const data = await response.json();
-
-    setMessages((previousMessages) =>
-      previousMessages.map((item, i) =>
-        i === index
-          ? { ...item, message: data.reply }
-          : item
-      )
-    );
-  } catch (error) {
-    console.error("Regeneration error:", error);
-  } finally {
-    setIsLoading(false);
   }
-}
 
   async function handleSelectConversation(selectedSessionId) {
     setSessionId(selectedSessionId);
@@ -415,12 +432,18 @@ function ChatWindow() {
             <ChatMessage
               key={index}
               message={item.message}
+               index={index}
               sender={item.sender}
               onRegenerate={() => handleRegenerate(index)}
-  isLatestAI={
-    item.sender === "AI Assistant" &&
-    index === messages.length - 1
-  }
+              isLoading={isLoading}
+              onEdit={(message, index) => {
+  setEditMessage(message);
+  setEditingIndex(index);
+}}
+              isLatestAI={
+                item.sender === "AI Assistant" &&
+                index === messages.length - 1
+              }
             />
           ))}
 
@@ -432,7 +455,7 @@ function ChatWindow() {
 
 
         <div className="border-t border-gray-200 p-4">
-          <ChatInput onSend={handleSendMessage} isLoading={isLoading} />
+          <ChatInput onSend={handleSendMessage} isLoading={isLoading} editMessage={editMessage}/>
         </div>
       </div>
     </div>

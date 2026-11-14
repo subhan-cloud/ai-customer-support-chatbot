@@ -1,9 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 
-function ChatInput({ onSend, isLoading }) {
+function ChatInput({ onSend, isLoading, editMessage }) {
   const [message, setMessage] = useState("");
+
+  useEffect(() => {
+  if (editMessage !== null) {
+    setMessage(editMessage);
+  }
+}, [editMessage]);
 
   function handleSend() {
   if (!message.trim()) return;
@@ -22,7 +28,7 @@ function ChatInput({ onSend, isLoading }) {
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         onKeyDown={(e) => {
-    if (e.key === "enter") {
+    if (e.key === "Enter") {
       handleSend();
     }
   }}
