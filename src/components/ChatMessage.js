@@ -1,10 +1,21 @@
-import React from "react";
+import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import CodeBlock from "./CodeBlock";
 
-function ChatMessage({ message, sender }) {
+function ChatMessage({ message, sender, onRegenerate, isLatestAI }) {
 
   const isUser = sender === "You";
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopyResponse() {
+  await navigator.clipboard.writeText(message);
+
+  setCopied(true);
+
+  setTimeout(() => {
+    setCopied(false);
+  }, 2000);
+}
 
   return (
     <div className={`mb-4 flex ${isUser ? "justify-end" : "justify-start"}`}>
@@ -54,6 +65,25 @@ function ChatMessage({ message, sender }) {
           }`}>
           {sender}
         </p>
+        {!isUser && (
+          <>
+  <button
+    onClick={handleCopyResponse}
+    className="mt-2 flex items-center gap-1 text-xs text-gray-500 hover:text-blue-500"
+  >
+    {copied ? "Copied!" : "Copy"}
+  </button>
+
+  {isLatestAI && (
+      <button
+        onClick={onRegenerate}
+        className="mt-2 flex items-center gap-1 text-xs text-gray-500 hover:text-blue-500"
+      >
+        Regenerate
+      </button>
+    )}
+    </>
+)}
 
       </div>
     </div>

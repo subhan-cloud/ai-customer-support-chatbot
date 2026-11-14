@@ -13,9 +13,9 @@ import TypingIndicator from "./TypingIndicator";
 function ChatWindow() {
   const [messages, setMessages] = useState([
     {
-  message: "Here is a JavaScript example:\n\n```javascript\nfunction greet() {\n  console.log('Hello World!');\n}\n```",
-  sender: "AI Assistant",
-}
+      message: "Hello! How can I help you today?",
+      sender: "AI Assistant",
+    },
   ]);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -300,6 +300,51 @@ function ChatWindow() {
     }
   }
 
+  async function handleRegenerate(index) {
+  if (!sessionId || isLoading) return;
+
+  const conversationHistory = messages
+    .slice(0, index)
+    .map((item) => ({
+      role: item.sender === "You" ? "user" : "model",
+      parts: [{ text: item.message }],
+    }));
+
+  setIsLoading(true);
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        sessionId: sessionId,
+        history: conversationHistory,
+        regenerate: true,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error("Regeneration failed");
+    }
+
+    const data = await response.json();
+
+    setMessages((previousMessages) =>
+      previousMessages.map((item, i) =>
+        i === index
+          ? { ...item, message: data.reply }
+          : item
+      )
+    );
+  } catch (error) {
+    console.error("Regeneration error:", error);
+  } finally {
+    setIsLoading(false);
+  }
+}
+
   async function handleSelectConversation(selectedSessionId) {
     setSessionId(selectedSessionId);
 
@@ -371,6 +416,11 @@ function ChatWindow() {
               key={index}
               message={item.message}
               sender={item.sender}
+              onRegenerate={() => handleRegenerate(index)}
+  isLatestAI={
+    item.sender === "AI Assistant" &&
+    index === messages.length - 1
+  }
             />
           ))}
 
