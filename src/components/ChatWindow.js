@@ -246,28 +246,28 @@ function ChatWindow() {
 
     const isEditing = editingIndex !== null;
 
-const updatedMessages = isEditing
-  ? [
-      ...messages.slice(0, editingIndex),
-      {
-        message: text,
-        sender: "You",
-      },
-    ]
-  : [
-      ...messages,
-      {
-        message: text,
-        sender: "You",
-      },
-    ];
+    const updatedMessages = isEditing
+      ? [
+        ...messages.slice(0, editingIndex),
+        {
+          message: text,
+          sender: "You",
+        },
+      ]
+      : [
+        ...messages,
+        {
+          message: text,
+          sender: "You",
+        },
+      ];
 
-const conversationHistory = updatedMessages.map((item) => ({
-  role: item.sender === "You" ? "user" : "model",
-  parts: [{ text: item.message }],
-}));
+    const conversationHistory = updatedMessages.map((item) => ({
+      role: item.sender === "You" ? "user" : "model",
+      parts: [{ text: item.message }],
+    }));
 
-setMessages(updatedMessages);
+    setMessages(updatedMessages);
 
     setIsLoading(true);
     try {
@@ -297,7 +297,7 @@ setMessages(updatedMessages);
         },
       ]);
       setEditMessage(null);
-setEditingIndex(null);
+      setEditingIndex(null);
     } catch (error) {
       setMessages((previousMessages) => [
         ...previousMessages,
@@ -353,9 +353,9 @@ setEditingIndex(null);
     } catch (error) {
       console.error("Regeneration error:", error);
       setToast({
-    message: "AI is temporarily busy. Please try again.",
-    type: "error",
-  });
+        message: "AI is temporarily busy. Please try again.",
+        type: "error",
+      });
     } finally {
       console.log("Regeneration finished");
       setIsLoading(false);
@@ -432,14 +432,14 @@ setEditingIndex(null);
             <ChatMessage
               key={index}
               message={item.message}
-               index={index}
+              index={index}
               sender={item.sender}
               onRegenerate={() => handleRegenerate(index)}
               isLoading={isLoading}
               onEdit={(message, index) => {
-  setEditMessage(message);
-  setEditingIndex(index);
-}}
+                setEditMessage(message);
+                setEditingIndex(index);
+              }}
               isLatestAI={
                 item.sender === "AI Assistant" &&
                 index === messages.length - 1
@@ -455,7 +455,15 @@ setEditingIndex(null);
 
 
         <div className="border-t border-gray-200 p-4">
-          <ChatInput onSend={handleSendMessage} isLoading={isLoading} editMessage={editMessage}/>
+          <ChatInput 
+          onSend={handleSendMessage} 
+          isLoading={isLoading} 
+          editMessage={editMessage} 
+            onCancelEdit={() => {
+            setEditMessage(null);
+            setEditingIndex(null);
+          }} 
+          />
         </div>
       </div>
     </div>

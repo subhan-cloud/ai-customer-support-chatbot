@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import CodeBlock from "./CodeBlock";
+import { Copy, RefreshCw, Pencil } from "lucide-react";
 
-function ChatMessage({ message, sender, onRegenerate, isLatestAI, isLoading, onEdit, index  }) {
+function ChatMessage({ message, sender, onRegenerate, isLatestAI, isLoading, onEdit, index }) {
 
   const isUser = sender === "You";
   const [copied, setCopied] = useState(false);
@@ -66,35 +67,54 @@ function ChatMessage({ message, sender, onRegenerate, isLatestAI, isLoading, onE
           {sender}
         </p>
         {!isUser && (
-          <>
+          <div className="mt-2 flex items-center gap-1">
             <button
               onClick={handleCopyResponse}
-              className="mt-2 flex items-center gap-1 text-xs text-gray-500 hover:text-blue-500"
+              title={copied ? "Copied!" : "Copy"}
+              aria-label="Copy response"
+              className="rounded-md p-1.5 text-gray-500 transition hover:bg-gray-200 hover:text-blue-600"
             >
-              {copied ? "Copied!" : "Copy"}
+              <Copy size={17} />
             </button>
-            
+
             {isLatestAI && (
               <button
                 onClick={onRegenerate}
                 disabled={isLoading}
-                className="mt-2 flex items-center gap-1 text-xs text-gray-500 hover:text-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
+                title={isLoading ? "Regenerating..." : "Regenerate"}
+                aria-label="Regenerate response"
+                className="rounded-md p-1.5 text-gray-500 transition hover:bg-gray-200 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {isLoading ? "Regenerating..." : "Regenerate"}
+                <RefreshCw
+                  size={17}
+                  className={isLoading ? "animate-spin" : ""}
+                />
               </button>
             )}
 
-          </>
+          </div>
         )}
         {isUser && (
-  <button
-    onClick={() => onEdit(message, index)}
-    className="mt-2 text-xs text-gray-500 hover:text-blue-500"
-  >
-    Edit
-  </button>
-)}
-
+          <div className="mt-2 flex justify-end">
+            <button
+              onClick={handleCopyResponse}
+              title={copied ? "Copied!" : "Copy"}
+              aria-label="Copy response"
+              className="rounded-md p-1.5 text-gray-500 transition hover:bg-gray-200 hover:text-blue-600"
+            >
+              <Copy size={17} />
+            </button>
+          <button
+            onClick={() => onEdit(message, index)}
+            title="Edit message"
+            aria-label="Edit message"
+            className="rounded-md p-1.5 text-gray-500 transition hover:bg-gray-200 hover:text-blue-600"
+          >
+            <Pencil size={17} />
+          </button>
+          </div>
+        )}
+        
       </div>
     </div>
   );

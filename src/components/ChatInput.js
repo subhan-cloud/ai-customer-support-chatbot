@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 
-function ChatInput({ onSend, isLoading, editMessage }) {
+function ChatInput({ onSend, isLoading, editMessage, onCancelEdit}) {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
@@ -42,6 +42,18 @@ function ChatInput({ onSend, isLoading, editMessage }) {
       >
         Send
       </button>
+      {editMessage !== null && (
+  <button
+    type="button"
+    onClick={() => {
+      setMessage("");
+      onCancelEdit();
+    }}
+    className="rounded-full bg-gray-500 px-4 py-2 text-white"
+  >
+    Cancel
+  </button>
+)}
     </div>
   );
 }
