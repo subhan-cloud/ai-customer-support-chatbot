@@ -1,6 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import connectDB from "@/lib/mongodb";
 import Conversation from "@/models/Conversation";
+import { retrieveRelevantChunks } from "@/lib/rag";
 
 // Initialize Gemini
 const ai = new GoogleGenAI({
@@ -18,10 +19,45 @@ export async function POST(request) {
     const regenerate = body.regenerate || false;
     const edit = body.edit || false;
 
+    const latestUserMessage = [...history]
+  .reverse()
+  .find((item) => item.role === "user");
+
+if (!latestUserMessage) {
+  return Response.json(
+    { error: "User question not found" },
+    { status: 400 }
+  );
+}
+
+const userQuestion = latestUserMessage.parts[0].text;
+
+// Retrieve relevant document chunks
+const relevantChunks = await retrieveRelevantChunks(userQuestion);
+
+// Prepare retrieved chunks as context
+const context = relevantChunks
+  .map((chunk) => chunk.text)
+  .join("\n\n");
+
     const response = await ai.models.generateContent({
-      model: "gemini-3.5-flash-lite",
-      contents: history,
-    });
+  model: "gemini-3.5-flash-lite",
+  contents: history,
+  config: {
+    systemInstruction: `
+      You are an AI customer support assistant.
+
+      Use the following document context when answering customer questions:
+
+      ${context}
+
+      If the answer is available in the context, use that information.
+      If the context does not contain the answer, clearly tell the customer
+      that the available documents do not provide this information.
+      Never invent company policies or information.
+    `,
+  },
+});
 
     let conversation = await Conversation.findOne({
       sessionId: sessionId,
