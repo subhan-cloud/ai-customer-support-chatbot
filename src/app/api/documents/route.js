@@ -1,8 +1,18 @@
-
+import { getData } from "pdf-parse/worker";
 import { PDFParse } from "pdf-parse";
+import connectDB from "@/lib/mongodb";
+import Document from "@/models/Document";
+import DocumentChunk from "@/models/DocumentChunk";
+import { chunkText } from "@/lib/chunkText";
+import { generateEmbedding } from "@/lib/embeddings";
+
+PDFParse.setWorker(getData());
+
+export const runtime = "nodejs";
 
 export async function POST(request) {
   try {
+    await connectDB();
     const formData = await request.formData();
 
     const file = formData.get("file");
@@ -64,11 +74,49 @@ export async function POST(request) {
       );
     }
 
-    return Response.json({
-      message: "Text extracted successfully",
+    const document = await Document.create({
       filename: file.name,
-      extractedText: extractedText,
-    });
+      fileType: file.type === "application/pdf" ? "pdf" : "txt",
+      status: "processing",
+    })
+
+    // Split text into chunks
+    const chunks = chunkText(extractedText);
+
+    // Generate embeddings for each chunk
+const chunksWithEmbeddings = [];
+
+for (const chunk of chunks) {
+  const embedding = await generateEmbedding(chunk);
+  
+
+  chunksWithEmbeddings.push({
+    text: chunk,
+    embedding: embedding,
+  });
+}
+
+// Save chunks in MongoDB
+await DocumentChunk.insertMany(
+  chunksWithEmbeddings.map((chunk) => ({
+    documentId: document._id,
+    text: chunk.text,
+    embedding: chunk.embedding,
+  }))
+);
+
+// Update document status
+await Document.findByIdAndUpdate(document._id, {
+  status: "completed",
+});
+
+    return Response.json({
+  message: "Document processed and saved successfully",
+  documentId: document._id,
+  filename: document.filename,
+  totalChunks: chunks.length,
+  status: "completed",
+});
 
   } catch (error) {
     console.error("Document upload error:", error);
