@@ -1,6 +1,7 @@
 import React from "react";
 import Image from "next/image";
 
+
 function ChatHeader({ onNewChat }) {
   return (
     <header className="flex w-full items-center gap-3 border-b border-slate-200 bg-white px-4 py-3">

@@ -168,15 +168,37 @@ export default function DocumentsPage() {
         }
     }
 
+    async function handleLogout() {
+    try {
+        await fetch("/api/admin/logout", {
+            method: "POST",
+        });
+
+        router.replace("/admin/login");
+
+    } catch (error) {
+        console.error("Logout error:", error);
+    }
+}
+
     const filteredDocuments = documents.filter((document) =>
         document.filename.toLowerCase().includes(searchTerm.toLowerCase())
     );
     return (
         <div className="min-h-screen bg-gray-100 p-6">
             <div className="mx-auto max-w-5xl">
-                <h1 className="text-2xl font-bold text-gray-800">
-                    Document Management
-                </h1>
+                <div className="flex items-center justify-between">
+    <h1 className="text-2xl font-bold text-gray-800">
+        Document Management
+    </h1>
+
+    <button
+        onClick={handleLogout}
+        className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700"
+    >
+        Logout
+    </button>
+</div>
                 <p className="mt-2 text-gray-500">
                     Upload and manage documents used by your AI chatbot.
                 </p>
