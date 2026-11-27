@@ -1,6 +1,8 @@
 "use client"
 import { useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 export default function DocumentsPage() {
+    const router = useRouter();
 
     const [selectedFile, setSelectedFile] = useState(null);
     const [isUploading, setIsUploading] = useState(false);
@@ -27,14 +29,30 @@ export default function DocumentsPage() {
 
         } catch (error) {
             console.error("Fetch documents error:", error);
-        }finally {
-    setIsLoading(false);
-}
+        } finally {
+            setIsLoading(false);
+        }
     }
 
     useEffect(() => {
-        fetchDocuments();
-    }, []);
+    async function checkAdmin() {
+        try {
+            const response = await fetch("/api/admin/me");
+
+            if (!response.ok) {
+                router.replace("/admin/login");
+                return;
+            }
+
+            await fetchDocuments();
+
+        } catch (error) {
+            router.replace("/admin/login");
+        }
+    }
+
+    checkAdmin();
+}, []);
 
     function handleFileChange(event) {
         const file = event.target.files[0];
@@ -150,9 +168,9 @@ export default function DocumentsPage() {
         }
     }
 
-const filteredDocuments = documents.filter((document) =>
-    document.filename.toLowerCase().includes(searchTerm.toLowerCase())
-);
+    const filteredDocuments = documents.filter((document) =>
+        document.filename.toLowerCase().includes(searchTerm.toLowerCase())
+    );
     return (
         <div className="min-h-screen bg-gray-100 p-6">
             <div className="mx-auto max-w-5xl">
@@ -202,64 +220,63 @@ const filteredDocuments = documents.filter((document) =>
                         Uploaded Documents
                     </h2>
                     <input
-    type="text"
-    placeholder="Search documents by filename..."
-    value={searchTerm}
-    onChange={(e) => setSearchTerm(e.target.value)}
-    className="mt-5 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none focus:border-blue-500"
-/>
+                        type="text"
+                        placeholder="Search documents by filename..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="mt-5 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none focus:border-blue-500"
+                    />
 
                     <p className="mt-1 text-sm text-gray-500">
                         Manage documents used by your AI chatbot.
                     </p>
 
                     <div className="mt-5 space-y-3">
-                        
-{isLoading ? (
-    <p className="py-6 text-center text-sm text-gray-500">
-        Loading documents...
-    </p>
-) : documents.length === 0 ? (
-    <p className="py-6 text-center text-sm text-gray-500">
-        No documents uploaded yet.
-    </p>
-) : (
-    filteredDocuments.map((document) => (
-        <div
-            key={document._id}
-            className="flex items-center justify-between rounded-lg border border-gray-200 p-4"
-        >
-            <div>
-                <p className="font-medium text-gray-800">
-                    {document.filename}
-                </p>
 
-                <p className="mt-1 text-xs uppercase text-gray-500">
-                    {document.fileType}
-                </p>
+                        {isLoading ? (
+                            <p className="py-6 text-center text-sm text-gray-500">
+                                Loading documents...
+                            </p>
+                        ) : documents.length === 0 ? (
+                            <p className="py-6 text-center text-sm text-gray-500">
+                                No documents uploaded yet.
+                            </p>
+                        ) : (
+                            filteredDocuments.map((document) => (
+                                <div
+                                    key={document._id}
+                                    className="flex items-center justify-between rounded-lg border border-gray-200 p-4"
+                                >
+                                    <div>
+                                        <p className="font-medium text-gray-800">
+                                            {document.filename}
+                                        </p>
 
-                <p
-    className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-medium ${
-        document.status === "completed"
-            ? "bg-green-100 text-green-700"
-            : document.status === "processing"
-            ? "bg-yellow-100 text-yellow-700"
-            : "bg-red-100 text-red-700"
-    }`}
->
-    {document.status}
-</p>
-            </div>
+                                        <p className="mt-1 text-xs uppercase text-gray-500">
+                                            {document.fileType}
+                                        </p>
 
-            <button
-                onClick={() => handleDelete(document._id)}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700"
-            >
-                Delete
-            </button>
-        </div>
-    ))
-)}
+                                        <p
+                                            className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-medium ${document.status === "completed"
+                                                    ? "bg-green-100 text-green-700"
+                                                    : document.status === "processing"
+                                                        ? "bg-yellow-100 text-yellow-700"
+                                                        : "bg-red-100 text-red-700"
+                                                }`}
+                                        >
+                                            {document.status}
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        onClick={() => handleDelete(document._id)}
+                                        className="rounded-lg bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+                            ))
+                        )}
 
                     </div>
                 </div>

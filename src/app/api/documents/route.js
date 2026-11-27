@@ -5,6 +5,7 @@ import Document from "@/models/Document";
 import DocumentChunk from "@/models/DocumentChunk";
 import { chunkText } from "@/lib/chunkText";
 import { generateEmbedding } from "@/lib/embeddings";
+import { verifyAdmin } from "@/lib/adminAuth";
 
 PDFParse.setWorker(getData());
 
@@ -13,6 +14,14 @@ export const runtime = "nodejs";
 export async function POST(request) {
   let documentId = null;
   try {
+    const admin = await verifyAdmin();
+
+if (!admin) {
+    return Response.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+    );
+}
     await connectDB();
     const formData = await request.formData();
 
@@ -139,6 +148,14 @@ await Document.findByIdAndUpdate(document._id, {
 
 export async function GET() {
     try {
+      const admin = await verifyAdmin();
+
+if (!admin) {
+    return Response.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+    );
+}
         await connectDB();
 
         const documents = await Document.find().sort({
@@ -161,6 +178,14 @@ export async function GET() {
 
 export async function DELETE(request) {
     try {
+      const admin = await verifyAdmin();
+
+if (!admin) {
+    return Response.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+    );
+}
         await connectDB();
 
         const { documentId } = await request.json();
