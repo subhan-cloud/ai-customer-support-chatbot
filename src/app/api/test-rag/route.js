@@ -12,7 +12,11 @@ const relevantChunks = await retrieveRelevantChunks(question);
 return Response.json({
   question,
   totalResults: relevantChunks.length,
-  results: relevantChunks,
+  results: relevantChunks.map((chunk) => ({
+    _id: chunk._id,
+    text: chunk.text,
+    score: chunk.score,
+})),
 });
   } catch (error) {
     console.error("RAG test error:", error);

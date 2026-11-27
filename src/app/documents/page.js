@@ -1,21 +1,47 @@
 "use client"
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 export default function DocumentsPage() {
 
     const [selectedFile, setSelectedFile] = useState(null);
     const [isUploading, setIsUploading] = useState(false);
+    const [documents, setDocuments] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [searchTerm, setSearchTerm] = useState("");
     const fileInputRef = useRef(null);
     const [message, setMessage] = useState({
         text: "",
         type: "",
     });
 
+    async function fetchDocuments() {
+        try {
+            const response = await fetch("/api/documents");
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Failed to fetch documents");
+            }
+
+            setDocuments(data.documents);
+
+        } catch (error) {
+            console.error("Fetch documents error:", error);
+        }finally {
+    setIsLoading(false);
+}
+    }
+
+    useEffect(() => {
+        fetchDocuments();
+    }, []);
+
     function handleFileChange(event) {
         const file = event.target.files[0];
         setMessage({
-    text: "",
-    type: "",
-});
+            text: "",
+            type: "",
+        });
 
         if (!file) return;
 
@@ -23,9 +49,9 @@ export default function DocumentsPage() {
 
         if (!allowedTypes.includes(file.type)) {
             setMessage({
-    text: "Only PDF and TXT files are allowed.",
-    type: "error",
-});
+                text: "Only PDF and TXT files are allowed.",
+                type: "error",
+            });
             event.target.value = "";
             setSelectedFile(null);
             return;
@@ -33,9 +59,9 @@ export default function DocumentsPage() {
 
         if (file.size > 10 * 1024 * 1024) {
             setMessage({
-    text: "File size must be less than 10 MB.",
-    type: "error",
-});
+                text: "File size must be less than 10 MB.",
+                type: "error",
+            });
             event.target.value = "";
             setSelectedFile(null);
             return;
@@ -73,6 +99,8 @@ export default function DocumentsPage() {
 
             fileInputRef.current.value = "";
 
+            await fetchDocuments();
+
         } catch (error) {
             setMessage({
                 text: error.message,
@@ -84,6 +112,47 @@ export default function DocumentsPage() {
         }
     }
 
+
+    async function handleDelete(documentId) {
+        const confirmed = window.confirm(
+            "Are you sure you want to delete this document?"
+        );
+
+        if (!confirmed) return;
+
+        try {
+            const response = await fetch("/api/documents", {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ documentId }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Delete failed");
+            }
+
+            setMessage({
+                text: "Document deleted successfully!",
+                type: "success",
+            });
+
+            await fetchDocuments();
+
+        } catch (error) {
+            setMessage({
+                text: error.message,
+                type: "error",
+            });
+        }
+    }
+
+const filteredDocuments = documents.filter((document) =>
+    document.filename.toLowerCase().includes(searchTerm.toLowerCase())
+);
     return (
         <div className="min-h-screen bg-gray-100 p-6">
             <div className="mx-auto max-w-5xl">
@@ -128,17 +197,82 @@ export default function DocumentsPage() {
                         {isUploading ? "Uploading..." : "Upload Document"}
                     </button>
                 </div>
-                {message.text && (
-    <p
-        className={`mt-4 text-sm font-medium ${
-            message.type === "success"
-                ? "text-green-600"
-                : "text-red-600"
-        }`}
-    >
-        {message.text}
+                <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                    <h2 className="text-lg font-semibold text-gray-800">
+                        Uploaded Documents
+                    </h2>
+                    <input
+    type="text"
+    placeholder="Search documents by filename..."
+    value={searchTerm}
+    onChange={(e) => setSearchTerm(e.target.value)}
+    className="mt-5 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm outline-none focus:border-blue-500"
+/>
+
+                    <p className="mt-1 text-sm text-gray-500">
+                        Manage documents used by your AI chatbot.
+                    </p>
+
+                    <div className="mt-5 space-y-3">
+                        
+{isLoading ? (
+    <p className="py-6 text-center text-sm text-gray-500">
+        Loading documents...
     </p>
+) : documents.length === 0 ? (
+    <p className="py-6 text-center text-sm text-gray-500">
+        No documents uploaded yet.
+    </p>
+) : (
+    filteredDocuments.map((document) => (
+        <div
+            key={document._id}
+            className="flex items-center justify-between rounded-lg border border-gray-200 p-4"
+        >
+            <div>
+                <p className="font-medium text-gray-800">
+                    {document.filename}
+                </p>
+
+                <p className="mt-1 text-xs uppercase text-gray-500">
+                    {document.fileType}
+                </p>
+
+                <p
+    className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-medium ${
+        document.status === "completed"
+            ? "bg-green-100 text-green-700"
+            : document.status === "processing"
+            ? "bg-yellow-100 text-yellow-700"
+            : "bg-red-100 text-red-700"
+    }`}
+>
+    {document.status}
+</p>
+            </div>
+
+            <button
+                onClick={() => handleDelete(document._id)}
+                className="rounded-lg bg-red-600 px-4 py-2 text-sm text-white hover:bg-red-700"
+            >
+                Delete
+            </button>
+        </div>
+    ))
 )}
+
+                    </div>
+                </div>
+                {message.text && (
+                    <p
+                        className={`mt-4 text-sm font-medium ${message.type === "success"
+                            ? "text-green-600"
+                            : "text-red-600"
+                            }`}
+                    >
+                        {message.text}
+                    </p>
+                )}
             </div>
         </div>
     );

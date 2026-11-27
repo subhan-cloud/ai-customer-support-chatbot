@@ -11,6 +11,7 @@ PDFParse.setWorker(getData());
 export const runtime = "nodejs";
 
 export async function POST(request) {
+  let documentId = null;
   try {
     await connectDB();
     const formData = await request.formData();
@@ -80,6 +81,8 @@ export async function POST(request) {
       status: "processing",
     })
 
+    documentId = document._id;
+
     // Split text into chunks
     const chunks = chunkText(extractedText);
 
@@ -119,6 +122,12 @@ await Document.findByIdAndUpdate(document._id, {
 });
 
   } catch (error) {
+    if (documentId) {
+    await Document.findByIdAndUpdate(documentId, {
+        status: "failed",
+    });
+}
+
     console.error("Document upload error:", error);
 
     return Response.json(
@@ -127,3 +136,68 @@ await Document.findByIdAndUpdate(document._id, {
     );
   }
 }
+
+export async function GET() {
+    try {
+        await connectDB();
+
+        const documents = await Document.find().sort({
+            createdAt: -1,
+        });
+
+        return Response.json({
+            documents,
+        });
+
+    } catch (error) {
+        console.error("Get documents error:", error);
+
+        return Response.json(
+            { error: "Failed to retrieve documents" },
+            { status: 500 }
+        );
+    }
+}
+
+export async function DELETE(request) {
+    try {
+        await connectDB();
+
+        const { documentId } = await request.json();
+
+        if (!documentId) {
+            return Response.json(
+                { error: "Document ID is required" },
+                { status: 400 }
+            );
+        }
+
+        const document = await Document.findById(documentId);
+
+        if (!document) {
+            return Response.json(
+                { error: "Document not found" },
+                { status: 404 }
+            );
+        }
+
+        await DocumentChunk.deleteMany({
+            documentId: documentId,
+        });
+
+        await Document.findByIdAndDelete(documentId);
+
+        return Response.json({
+            message: "Document deleted successfully",
+        });
+
+    } catch (error) {
+        console.error("Delete document error:", error);
+
+        return Response.json(
+            { error: "Failed to delete document" },
+            { status: 500 }
+        );
+    }
+}
+

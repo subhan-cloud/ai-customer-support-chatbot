@@ -19,6 +19,21 @@ export async function retrieveRelevantChunks(question) {
                 limit: 5,
             },
         },
+        {
+    $project: {
+        _id: 1,
+        documentId: 1,
+        text: 1,
+        score: {
+            $meta: "vectorSearchScore",
+        },
+    },
+},
+        {
+    $match: {
+        score: { $gte: 0.60 },
+    },
+},
     ]);
 
     return relevantChunks;
