@@ -379,6 +379,22 @@ function ChatWindow() {
     setMessages(formattedMessages);
   }
 
+
+function handleRenameConversation(sessionId, newTitle) {
+  const updatedTitles = {
+    ...chatTitles,
+    [sessionId]: newTitle,
+  };
+
+  setChatTitles(updatedTitles);
+
+  localStorage.setItem(
+    "chatTitles",
+    JSON.stringify(updatedTitles)
+  );
+}
+
+
   function handleDeleteClick(sessionId) {
     setSelectedSessionId(sessionId);
     setIsDeleteModalOpen(true);
@@ -409,6 +425,8 @@ function ChatWindow() {
         onSelectConversation={handleSelectConversation}
         chatTitles={chatTitles}
         onDeleteConversation={handleDeleteClick}
+        onNewChat={handleNewChat}
+        onRenameConversation={handleRenameConversation}
       />
       <DeleteConfirmation
         isOpen={isDeleteModalOpen}
