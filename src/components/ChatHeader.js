@@ -25,12 +25,12 @@ function ChatHeader({ onNewChat }) {
         <p className="text-sm text-green-600">Online</p>
       </div>
       
-      <button
+      {/* <button
         onClick={onNewChat}
         className="rounded-lg bg-blue-600 px-3 py-2 text-sm text-white hover:bg-blue-700"
       >
         + New Chat
-      </button>
+      </button> */}
       
     </header>
   );

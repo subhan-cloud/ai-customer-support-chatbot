@@ -22,12 +22,19 @@ function ChatWindow() {
   const [sessionId, setSessionId] = useState(null);
   const [sessions, setSessions] = useState([]);
   const [chatTitles, setChatTitles] = useState({});
+  const [pinnedSessions, setPinnedSessions] = useState([]);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [selectedSessionId, setSelectedSessionId] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const messagesEndRef = useRef(null);
   const [editMessage, setEditMessage] = useState(null);
   const [editingIndex, setEditingIndex] = useState(null);
+  const [lockedSessions, setLockedSessions] = useState([]);
+  const [showUnlockModal, setShowUnlockModal] = useState(false);
+  const [unlockSession, setUnlockSession] = useState(null);
+  const [unlockPin, setUnlockPin] = useState("");
+  const [unlockError, setUnlockError] = useState("");
+  const [isUnlockForDelete, setIsUnlockForDelete] = useState(false);
   const [toast, setToast] = useState({
     message: "",
     type: "",
@@ -64,6 +71,27 @@ function ChatWindow() {
         );
 
         setChatTitles(storedTitles);
+        const storedPinnedSessions = JSON.parse(
+          localStorage.getItem("pinnedSessions") || "[]"
+        );
+
+        setPinnedSessions(storedPinnedSessions);
+
+        const lockedResponse = await fetch("/api/conversation/locked");
+        const lockedData = await lockedResponse.json();
+
+        const lockedIds = lockedData.lockedSessions || [];
+
+        setLockedSessions(lockedIds);
+
+        // Check whether the active conversation is locked
+        if (lockedIds.includes(storedSessionId)) {
+          setUnlockSession(storedSessionId);
+          setUnlockPin("");
+          setUnlockError("");
+          setShowUnlockModal(true);
+          return;
+        }
 
         const response = await fetch(
           `/api/chat?sessionId=${storedSessionId}`
@@ -163,6 +191,17 @@ function ChatWindow() {
       localStorage.setItem(
         "chatSessions",
         JSON.stringify(updatedSessions)
+      );
+
+      setLockedSessions((prev) =>
+        prev.filter((session) => session !== deletedSessionId)
+      );
+
+      localStorage.setItem(
+        "lockedSessions",
+        JSON.stringify(
+          lockedSessions.filter((session) => session !== deletedSessionId)
+        )
       );
 
       if (deletedSessionId === sessionId) {
@@ -362,7 +401,74 @@ function ChatWindow() {
     }
   }
 
+  async function handleUnlockConversation() {
+    try {
+      const response = await fetch("/api/conversation/unlock", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          sessionId: unlockSession,
+          pin: unlockPin,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setUnlockError(data.error || "Incorrect PIN");
+        return;
+      }
+
+      // PIN verified. Load the conversation.
+      const chatResponse = await fetch(
+        `/api/chat?sessionId=${unlockSession}`
+      );
+
+      const chatData = await chatResponse.json();
+
+      if (!chatResponse.ok) {
+        setUnlockError(chatData.error || "Failed to load conversation");
+        return;
+      }
+
+      const formattedMessages = chatData.messages.map((item) => ({
+        message: item.text,
+        sender: item.role === "user" ? "You" : "AI Assistant",
+      }));
+
+      if (isUnlockForDelete) {
+        setSelectedSessionId(unlockSession);
+        setIsDeleteModalOpen(true);
+      } else {
+        setSessionId(unlockSession);
+        setMessages(formattedMessages);
+
+        localStorage.setItem("chatSessionId", unlockSession);
+      }
+
+      setShowUnlockModal(false);
+      setUnlockSession(null);
+      setUnlockPin("");
+      setUnlockError("");
+      setIsUnlockForDelete(false);
+    } catch (error) {
+      console.error("Unlock conversation error:", error);
+      setUnlockError("Something went wrong. Please try again.");
+    }
+  }
+
   async function handleSelectConversation(selectedSessionId) {
+    // Check if the selected conversation is locked
+    if (lockedSessions.includes(selectedSessionId)) {
+      setUnlockSession(selectedSessionId);
+      setUnlockPin("");
+      setUnlockError("");
+      setShowUnlockModal(true);
+      return;
+    }
+
     setSessionId(selectedSessionId);
 
     const response = await fetch(
@@ -379,23 +485,51 @@ function ChatWindow() {
     setMessages(formattedMessages);
   }
 
+  function handleRenameConversation(sessionId, newTitle) {
+    const updatedTitles = {
+      ...chatTitles,
+      [sessionId]: newTitle,
+    };
 
-function handleRenameConversation(sessionId, newTitle) {
-  const updatedTitles = {
-    ...chatTitles,
-    [sessionId]: newTitle,
-  };
+    setChatTitles(updatedTitles);
 
-  setChatTitles(updatedTitles);
+    localStorage.setItem(
+      "chatTitles",
+      JSON.stringify(updatedTitles)
+    );
+  }
 
-  localStorage.setItem(
-    "chatTitles",
-    JSON.stringify(updatedTitles)
-  );
-}
+  function handleTogglePin(sessionId) {
+    let updatedPinnedSessions;
 
+    if (pinnedSessions.includes(sessionId)) {
+      // Remove conversation from pinned list
+      updatedPinnedSessions = pinnedSessions.filter(
+        (id) => id !== sessionId
+      );
+    } else {
+      // Add conversation to pinned list
+      updatedPinnedSessions = [...pinnedSessions, sessionId];
+    }
+
+    setPinnedSessions(updatedPinnedSessions);
+
+    localStorage.setItem(
+      "pinnedSessions",
+      JSON.stringify(updatedPinnedSessions)
+    );
+  }
 
   function handleDeleteClick(sessionId) {
+    if (lockedSessions.includes(sessionId)) {
+      setIsUnlockForDelete(true);
+      setUnlockSession(sessionId);
+      setUnlockPin("");
+      setUnlockError("");
+      setShowUnlockModal(true);
+      return;
+    }
+
     setSelectedSessionId(sessionId);
     setIsDeleteModalOpen(true);
   }
@@ -422,11 +556,25 @@ function handleRenameConversation(sessionId, newTitle) {
       <ConversationSidebar
         sessions={sessions}
         activeSessionId={sessionId}
+        lockedSessions={lockedSessions}
         onSelectConversation={handleSelectConversation}
         chatTitles={chatTitles}
         onDeleteConversation={handleDeleteClick}
         onNewChat={handleNewChat}
         onRenameConversation={handleRenameConversation}
+        pinnedSessions={pinnedSessions}
+        onTogglePin={handleTogglePin}
+        onConversationLocked={(session) =>
+          setLockedSessions((prev) => [...prev, session])
+        }
+        onShowToast={(message, type) =>
+          setToast({ message, type })
+        }
+        onConversationUnlocked={(session) =>
+          setLockedSessions((prev) =>
+            prev.filter((id) => id !== session)
+          )
+        }
       />
       <DeleteConfirmation
         isOpen={isDeleteModalOpen}
@@ -473,17 +621,61 @@ function handleRenameConversation(sessionId, newTitle) {
 
 
         <div className="border-t border-gray-200 p-4">
-          <ChatInput 
-          onSend={handleSendMessage} 
-          isLoading={isLoading} 
-          editMessage={editMessage} 
+          <ChatInput
+            onSend={handleSendMessage}
+            isLoading={isLoading}
+            editMessage={editMessage}
             onCancelEdit={() => {
-            setEditMessage(null);
-            setEditingIndex(null);
-          }} 
+              setEditMessage(null);
+              setEditingIndex(null);
+            }}
           />
         </div>
       </div>
+      {showUnlockModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <div className="w-full max-w-sm rounded-xl bg-white p-6 shadow-lg">
+            <h2 className="mb-2 text-lg font-semibold text-gray-800">
+              Unlock Conversation
+            </h2>
+
+            <p className="mb-4 text-sm text-gray-500">
+              Enter your PIN to access this conversation.
+            </p>
+
+            <input
+              type="password"
+              value={unlockPin}
+              onChange={(e) => setUnlockPin(e.target.value)}
+              placeholder="Enter your PIN"
+              maxLength={6}
+              className="w-full rounded-lg border border-gray-300 px-3 py-2 outline-none focus:border-blue-500"
+            />
+
+            {unlockError && (
+              <p className="mt-2 text-sm text-red-500">
+                {unlockError}
+              </p>
+            )}
+
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                onClick={() => setShowUnlockModal(false)}
+                className="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100"
+              >
+                Cancel
+              </button>
+
+              <button
+                onClick={handleUnlockConversation}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm text-white hover:bg-blue-700"
+              >
+                Unlock
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -9,6 +9,16 @@ const conversationSchema = new mongoose.Schema(
       unique: true,
     },
 
+    isLocked: {
+  type: Boolean,
+  default: false,
+},
+
+pinHash: {
+  type: String,
+  default: null,
+},
+
     messages: [
       {
         role: {

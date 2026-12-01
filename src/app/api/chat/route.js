@@ -2,11 +2,58 @@ import { GoogleGenAI } from "@google/genai";
 import connectDB from "@/lib/mongodb";
 import Conversation from "@/models/Conversation";
 import { retrieveRelevantChunks } from "@/lib/rag";
+import { jwtVerify } from "jose";
 
 // Initialize Gemini
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
 });
+
+
+async function verifyConversationAccess(request, sessionId, conversation) {
+  // Unlocked conversations do not need PIN verification
+  if (!conversation || !conversation.isLocked) {
+    return null;
+  }
+
+  if (!process.env.JWT_SECRET) {
+    return Response.json(
+      { error: "Server security configuration is missing" },
+      { status: 500 }
+    );
+  }
+
+  const token = request.cookies.get(
+    `chatUnlock_${sessionId}`
+  )?.value;
+
+  if (!token) {
+    return Response.json(
+      { error: "PIN verification required", code: "PIN_REQUIRED" },
+      { status: 423 }
+    );
+  }
+
+  try {
+    const secret = new TextEncoder().encode(
+      process.env.JWT_SECRET
+    );
+
+    const { payload } = await jwtVerify(token, secret);
+
+    if (payload.sessionId !== sessionId) {
+      throw new Error("Invalid conversation token");
+    }
+
+    return null;
+  } catch (error) {
+    return Response.json(
+      { error: "PIN verification required", code: "PIN_REQUIRED" },
+      { status: 423 }
+    );
+  }
+}
+
 
 // Your existing POST function
 export async function POST(request) {
@@ -18,6 +65,20 @@ export async function POST(request) {
     const sessionId = body.sessionId;
     const regenerate = body.regenerate || false;
     const edit = body.edit || false;
+
+    const existingConversation = await Conversation.findOne({
+  sessionId,
+});
+
+const accessError = await verifyConversationAccess(
+  request,
+  sessionId,
+  existingConversation
+);
+
+if (accessError) {
+  return accessError;
+}
 
     const latestUserMessage = [...history]
   .reverse()
@@ -132,6 +193,16 @@ export async function GET(request) {
     sessionId: sessionId,
   });
 
+  const accessError = await verifyConversationAccess(
+  request,
+  sessionId,
+  conversation
+);
+
+if (accessError) {
+  return accessError;
+}
+
   return Response.json({
     messages: conversation ? conversation.messages : [],
   });
@@ -150,9 +221,23 @@ export async function DELETE(request) {
       );
     }
 
-    await Conversation.deleteOne({
-      sessionId: sessionId,
-    });
+    const conversation = await Conversation.findOne({
+  sessionId,
+});
+
+const accessError = await verifyConversationAccess(
+  request,
+  sessionId,
+  conversation
+);
+
+if (accessError) {
+  return accessError;
+}
+
+await Conversation.deleteOne({
+  sessionId,
+});
 
     return Response.json({
       message: "Conversation deleted successfully",
