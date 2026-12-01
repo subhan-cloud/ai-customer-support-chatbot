@@ -1,10 +1,20 @@
 import React from "react";
 import Image from "next/image";
+import { PanelLeftOpen } from "lucide-react";
 
 
-function ChatHeader({ onNewChat }) {
+function ChatHeader({ onNewChat, isSidebarOpen, onOpenSidebar }) {
   return (
     <header className="flex w-full items-center gap-3 border-b border-slate-200 bg-white px-4 py-3">
+      {!isSidebarOpen && (
+  <button
+    onClick={onOpenSidebar}
+    className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+    title="Open sidebar"
+  >
+    <PanelLeftOpen size={20} />
+  </button>
+)}
       {/* Chatbot image with online dot */}
       <div className="relative shrink-0">
         <Image

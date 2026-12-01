@@ -1,12 +1,43 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
 import CodeBlock from "./CodeBlock";
-import { Copy, RefreshCw, Pencil } from "lucide-react";
+import { Copy, RefreshCw, Pencil, ThumbsUp, ThumbsDown } from "lucide-react";
 
-function ChatMessage({ message, sender, onRegenerate, isLatestAI, isLoading, onEdit, index }) {
+function ChatMessage({ message, sender, onRegenerate, isLatestAI, isLoading, onEdit, index, sessionId,
+  feedback: savedFeedback }) {
 
   const isUser = sender === "You";
   const [copied, setCopied] = useState(false);
+  const [feedback, setFeedback] = useState(null);
+  useEffect(() => {
+  setFeedback(savedFeedback || null);
+}, [savedFeedback, sessionId]);
+
+async function handleFeedback(type) {
+  const newFeedback = feedback === type ? null : type;
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        sessionId,
+        messageIndex: index,
+        feedback: newFeedback,
+      }),
+    });
+
+    if (!response.ok) {
+      throw new Error("Failed to save feedback");
+    }
+
+    setFeedback(newFeedback);
+  } catch (error) {
+    console.error("Feedback error:", error);
+  }
+}
 
   async function handleCopyResponse() {
     await navigator.clipboard.writeText(message);
@@ -77,6 +108,30 @@ function ChatMessage({ message, sender, onRegenerate, isLatestAI, isLoading, onE
               <Copy size={17} />
             </button>
 
+            <button
+              onClick={() => handleFeedback("positive")}
+              title="Helpful"
+              aria-label="Helpful response"
+              className={`rounded-md p-1.5 transition hover:bg-gray-200 ${feedback === "positive"
+                  ? "text-green-600"
+                  : "text-gray-500 hover:text-green-600"
+                }`}
+            >
+              <ThumbsUp size={17} />
+            </button>
+
+            <button
+              onClick={() => handleFeedback("negative")}
+              title="Not helpful"
+              aria-label="Not helpful response"
+              className={`rounded-md p-1.5 transition hover:bg-gray-200 ${feedback === "negative"
+                  ? "text-red-600"
+                  : "text-gray-500 hover:text-red-600"
+                }`}
+            >
+              <ThumbsDown size={17} />
+            </button>
+
             {isLatestAI && (
               <button
                 onClick={onRegenerate}
@@ -104,17 +159,17 @@ function ChatMessage({ message, sender, onRegenerate, isLatestAI, isLoading, onE
             >
               <Copy size={17} />
             </button>
-          <button
-            onClick={() => onEdit(message, index)}
-            title="Edit message"
-            aria-label="Edit message"
-            className="rounded-md p-1.5 text-gray-500 transition hover:bg-gray-200 hover:text-blue-600"
-          >
-            <Pencil size={17} />
-          </button>
+            <button
+              onClick={() => onEdit(message, index)}
+              title="Edit message"
+              aria-label="Edit message"
+              className="rounded-md p-1.5 text-gray-500 transition hover:bg-gray-200 hover:text-blue-600"
+            >
+              <Pencil size={17} />
+            </button>
           </div>
         )}
-        
+
       </div>
     </div>
   );

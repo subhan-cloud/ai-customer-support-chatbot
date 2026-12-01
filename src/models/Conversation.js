@@ -10,14 +10,14 @@ const conversationSchema = new mongoose.Schema(
     },
 
     isLocked: {
-  type: Boolean,
-  default: false,
-},
+      type: Boolean,
+      default: false,
+    },
 
-pinHash: {
-  type: String,
-  default: null,
-},
+    pinHash: {
+      type: String,
+      default: null,
+    },
 
     messages: [
       {
@@ -29,6 +29,11 @@ pinHash: {
         text: {
           type: String,
           required: true,
+        },
+        feedback: {
+          type: String,
+          enum: ["positive", "negative"],
+          default: null,
         },
       },
     ],

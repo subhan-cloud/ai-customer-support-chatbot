@@ -35,6 +35,7 @@ function ChatWindow() {
   const [unlockPin, setUnlockPin] = useState("");
   const [unlockError, setUnlockError] = useState("");
   const [isUnlockForDelete, setIsUnlockForDelete] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [toast, setToast] = useState({
     message: "",
     type: "",
@@ -460,6 +461,7 @@ function ChatWindow() {
   }
 
   async function handleSelectConversation(selectedSessionId) {
+    console.log("Selected conversation:", selectedSessionId);
     // Check if the selected conversation is locked
     if (lockedSessions.includes(selectedSessionId)) {
       setUnlockSession(selectedSessionId);
@@ -480,6 +482,7 @@ function ChatWindow() {
     const formattedMessages = data.messages.map((item) => ({
       message: item.text,
       sender: item.role === "user" ? "You" : "AI Assistant",
+      feedback: item.feedback || null,
     }));
 
     setMessages(formattedMessages);
@@ -553,29 +556,32 @@ function ChatWindow() {
 
   return (
     <div className="flex h-full">
-      <ConversationSidebar
-        sessions={sessions}
-        activeSessionId={sessionId}
-        lockedSessions={lockedSessions}
-        onSelectConversation={handleSelectConversation}
-        chatTitles={chatTitles}
-        onDeleteConversation={handleDeleteClick}
-        onNewChat={handleNewChat}
-        onRenameConversation={handleRenameConversation}
-        pinnedSessions={pinnedSessions}
-        onTogglePin={handleTogglePin}
-        onConversationLocked={(session) =>
-          setLockedSessions((prev) => [...prev, session])
-        }
-        onShowToast={(message, type) =>
-          setToast({ message, type })
-        }
-        onConversationUnlocked={(session) =>
-          setLockedSessions((prev) =>
-            prev.filter((id) => id !== session)
-          )
-        }
-      />
+      {isSidebarOpen && (
+        <ConversationSidebar
+          sessions={sessions}
+          activeSessionId={sessionId}
+          lockedSessions={lockedSessions}
+          onSelectConversation={handleSelectConversation}
+          chatTitles={chatTitles}
+          onDeleteConversation={handleDeleteClick}
+          onNewChat={handleNewChat}
+          onRenameConversation={handleRenameConversation}
+          pinnedSessions={pinnedSessions}
+          onTogglePin={handleTogglePin}
+          onCloseSidebar={() => setIsSidebarOpen(false)}
+          onConversationLocked={(session) =>
+            setLockedSessions((prev) => [...prev, session])
+          }
+          onShowToast={(message, type) =>
+            setToast({ message, type })
+          }
+          onConversationUnlocked={(session) =>
+            setLockedSessions((prev) =>
+              prev.filter((id) => id !== session)
+            )
+          }
+        />
+      )}
       <DeleteConfirmation
         isOpen={isDeleteModalOpen}
         onCancel={handleCancelDelete}
@@ -591,7 +597,11 @@ function ChatWindow() {
       )}
 
       <div className="flex flex-1 flex-col">
-        <ChatHeader onNewChat={handleNewChat} />
+        <ChatHeader
+          onNewChat={handleNewChat}
+          isSidebarOpen={isSidebarOpen}
+          onOpenSidebar={() => setIsSidebarOpen(true)}
+        />
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-6">
           {messages.map((item, index) => (
@@ -600,6 +610,8 @@ function ChatWindow() {
               message={item.message}
               index={index}
               sender={item.sender}
+              sessionId={sessionId}
+              feedback={item.feedback || null}
               onRegenerate={() => handleRegenerate(index)}
               isLoading={isLoading}
               onEdit={(message, index) => {

@@ -181,6 +181,72 @@ const context = relevantChunks
   }
 }
 
+export async function PATCH(request) {
+  try {
+    await connectDB();
+
+    const { sessionId, messageIndex, feedback } =
+      await request.json();
+
+    if (
+      !sessionId ||
+      !Number.isInteger(messageIndex) ||
+      ![ "positive", "negative", null ].includes(feedback)
+    ) {
+      return Response.json(
+        { error: "Invalid feedback data" },
+        { status: 400 }
+      );
+    }
+
+    const conversation = await Conversation.findOne({
+      sessionId,
+    });
+
+    if (!conversation) {
+      return Response.json(
+        { error: "Conversation not found" },
+        { status: 404 }
+      );
+    }
+
+    const accessError = await verifyConversationAccess(
+      request,
+      sessionId,
+      conversation
+    );
+
+    if (accessError) {
+      return accessError;
+    }
+
+    const message = conversation.messages[messageIndex];
+
+    if (!message || message.role !== "model") {
+      return Response.json(
+        { error: "AI message not found" },
+        { status: 404 }
+      );
+    }
+
+    message.feedback = feedback;
+
+    await conversation.save();
+
+    return Response.json({
+      message: "Feedback saved successfully",
+    });
+
+  } catch (error) {
+    console.error("Feedback API error:", error);
+
+    return Response.json(
+      { error: "Failed to save feedback" },
+      { status: 500 }
+    );
+  }
+}
+
 export async function GET(request) {
   console.log("GET API FUNCTION IS RUNNING");
   await connectDB();

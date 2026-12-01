@@ -13,11 +13,13 @@ import {
   Folder,
   Archive,
   Trash2,
+  Search,
+  PanelLeftClose,
 } from "lucide-react";
 
 function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
   lockedSessions, chatTitles, onDeleteConversation, onNewChat, onRenameConversation, pinnedSessions,
-  onTogglePin, onConversationLocked, onShowToast, onConversationUnlocked }) {
+  onTogglePin, onConversationLocked, onShowToast, onConversationUnlocked, onCloseSidebar }) {
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState(null);
   const [editingSession, setEditingSession] = useState(null);
@@ -31,18 +33,29 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
   const [unlockSession, setUnlockSession] = useState(null);
   const [showUnlockConfirm, setShowUnlockConfirm] = useState(false);
   const [unlockingSession, setUnlockingSession] = useState(null);
+  const [showSearch, setShowSearch] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [searchText, setSearchText] = useState("");
 
-  const pinnedConversations = sessions.filter(
-    (session) =>
+  const pinnedConversations = sessions.filter((session) => {
+    const title = chatTitles?.[session] || "New Chat";
+
+    return (
       pinnedSessions.includes(session) &&
-      !lockedSessions.includes(session)
-  );
+      !lockedSessions.includes(session) &&
+      title.toLowerCase().includes(searchText.toLowerCase())
+    );
+  });
 
-  const recentConversations = sessions.filter(
-    (session) =>
+  const recentConversations = sessions.filter((session) => {
+    const title = chatTitles?.[session] || "New Chat";
+
+    return (
       !pinnedSessions.includes(session) &&
-      !lockedSessions.includes(session)
-  );
+      !lockedSessions.includes(session) &&
+      title.toLowerCase().includes(searchText.toLowerCase())
+    );
+  });
 
   async function handlePermanentUnlock() {
     try {
@@ -79,11 +92,59 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
 
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col bg-[#f9f9f9] p-3">
-      <div className="mb-6 px-2">
-        <h2 className="text-xl font-bold text-gray-800">
-          AI Support
-        </h2>
+      <div className="mb-6 flex items-center justify-between px-2">
+        {!isCollapsed && (
+          <h2 className="text-xl font-bold text-gray-800">
+            AI Support
+          </h2>
+        )}
+
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            onClick={() => setShowSearch(!showSearch)}
+            className="rounded-lg p-2 text-gray-600 hover:bg-gray-200"
+            title="Search conversations"
+          >
+            <Search size={19} />
+          </button>
+
+          <button
+            onClick={onCloseSidebar}
+            className="rounded-lg p-2 text-gray-600 hover:bg-gray-200"
+            title="Toggle sidebar"
+          >
+            <PanelLeftClose size={19} />
+          </button>
+        </div>
       </div>
+      {showSearch && !isCollapsed && (
+        <div className="mb-3 px-1">
+          <input
+            type="text"
+            autoFocus
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            placeholder="Search conversations..."
+            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-800 outline-none focus:border-gray-500"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                const matchingSessions = [
+                  ...pinnedConversations,
+                  ...recentConversations,
+                ];
+
+                const selectedSession = matchingSessions[0];
+
+                if (selectedSession) {
+                  onSelectConversation(selectedSession);
+                  setSearchText("");
+                  setShowSearch(false);
+                }
+              }
+            }}
+          />
+        </div>
+      )}
       <div className="space-y-2">
         <button
           onClick={onNewChat}
@@ -237,7 +298,11 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
                 className="mb-1 flex items-center justify-between rounded-lg px-3 py-2.5 hover:bg-gray-200"
               >
                 <button
-                  onClick={() => onSelectConversation(session)}
+                  onClick={() => {
+                    onSelectConversation(session);
+                    setSearchText("");
+                    setShowSearch(false);
+                  }}
                   className="min-w-0 flex-1 truncate text-left text-sm text-gray-800"
                 >
                   {chatTitles?.[session] || "Untitled conversation"}
@@ -304,7 +369,11 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
 
             ) : (
               <button
-                onClick={() => onSelectConversation(session)}
+                onClick={() => {
+                  onSelectConversation(session);
+                  setSearchText("");
+                  setShowSearch(false);
+                }}
                 className="min-w-0 flex-1 truncate px-3 py-2.5 text-left text-sm text-gray-800"
               >
                 {chatTitles?.[session] || `Conversation ${index + 1}`}
@@ -348,10 +417,10 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
                   Rename
                 </button>
 
-                <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-gray-100">
+                {/* <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-gray-100">
                   <Share2 size={16} />
                   Share
-                </button>
+                </button> */}
 
                 {/* <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm hover:bg-gray-100">
                   <Lock size={16} />
