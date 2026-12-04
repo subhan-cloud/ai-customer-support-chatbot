@@ -1,6 +1,4 @@
-"use client";
-
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Plus,
@@ -15,6 +13,8 @@ import {
   Trash2,
   Search,
   PanelLeftClose,
+  User,
+  X,
 } from "lucide-react";
 
 function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
@@ -36,6 +36,160 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
   const [showSearch, setShowSearch] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [searchText, setSearchText] = useState("");
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const [showSignupModal, setShowSignupModal] = useState(false);
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [signupError, setSignupError] = useState("");
+  const [signupSuccess, setSignupSuccess] = useState("");
+  const accountMenuRef = useRef(null);
+  const [isSigningUp, setIsSigningUp] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("");
+  const [loginPassword, setLoginPassword] = useState("");
+  const [loginError, setLoginError] = useState("");
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [loggedInCustomer, setLoggedInCustomer] = useState(null);
+
+  async function handleLogin() {
+    setLoginError("");
+
+    if (!loginEmail.trim() || !loginPassword) {
+      setLoginError("Please enter your email and password.");
+      return;
+    }
+
+    setIsLoggingIn(true);
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: loginEmail,
+          password: loginPassword,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setLoginError(data.message || "Login failed. Please try again.");
+        return;
+      }
+
+      setLoggedInCustomer(data.customer);
+setShowLoginModal(false);
+setLoginEmail("");
+setLoginPassword("");
+setLoginError("");
+
+    } catch (error) {
+      console.error("Login error:", error);
+      setLoginError("Something went wrong. Please try again.");
+    } finally {
+      setIsLoggingIn(false);
+    }
+
+    // Login API will be connected next.
+  }
+
+  async function handleSignup() {
+    if (isSigningUp) return;
+    setSignupError("");
+
+    if (!fullName.trim() || !email.trim() || !password || !confirmPassword) {
+      setSignupError("Please fill in all fields.");
+      return;
+    }
+
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailPattern.test(email)) {
+      setSignupError("Please enter a valid email address.");
+      return;
+    }
+
+    if (password.length < 8) {
+      setSignupError("Password must be at least 8 characters.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setSignupError("Passwords do not match.");
+      return;
+    }
+
+    setIsSigningUp(true);
+    try {
+      const response = await fetch("/api/auth/signup", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fullName,
+          email,
+          password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setSignupError(data.message || "Signup failed.");
+        return;
+      }
+
+      setSignupSuccess(data.message);
+      setSignupError("");
+
+    } catch (error) {
+      console.error("Signup error:", error);
+      setSignupError("Unable to connect. Please try again.");
+    } finally {
+      setIsSigningUp(false);
+    }
+  }
+
+  useEffect(() => {
+  async function checkCustomerSession() {
+    try {
+      const response = await fetch("/api/auth/me");
+
+      if (!response.ok) return;
+
+      const data = await response.json();
+
+      setLoggedInCustomer(data.customer);
+    } catch (error) {
+      console.error("Customer session check error:", error);
+    }
+  }
+
+  checkCustomerSession();
+}, []);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target)
+      ) {
+        setShowAccountMenu(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
 
   const pinnedConversations = sessions.filter((session) => {
     const title = chatTitles?.[session] || "New Chat";
@@ -458,16 +612,63 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
         ))}
       </div>
 
-      <div className="border-t border-gray-200 pt-3">
-        <div className="flex items-center gap-3 rounded-lg p-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-300 font-semibold text-gray-700">
-            A
+      <div
+        ref={accountMenuRef}
+        className="relative border-t border-gray-200 pt-3"
+      >
+        <button
+          onClick={() => setShowAccountMenu(!showAccountMenu)}
+          className="flex w-full items-center gap-3 rounded-lg p-2 text-left hover:bg-gray-200"
+        >
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gray-200 text-gray-700">
+            <User size={20} />
           </div>
-          <div>
-            <p className="text-sm font-medium text-gray-800">Admin</p>
-            <p className="text-xs text-gray-500">Customer Support</p>
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-gray-800">
+              {loggedInCustomer ? loggedInCustomer.fullName : "Guest User"}
+            </p>
+            <p className="truncate text-xs text-gray-500">
+  {loggedInCustomer ? loggedInCustomer.email : "Free Plan"}
+</p>
           </div>
-        </div>
+
+          <MoreHorizontal size={19} className="text-gray-500" />
+        </button>
+
+        {showAccountMenu && (
+          <div className="absolute bottom-full left-0 z-50 mb-2 w-full rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
+            <div className="px-3 py-2">
+              <p className="text-sm font-semibold text-gray-800">
+                Welcome to AI Support
+              </p>
+              <p className="text-xs text-gray-500">
+                Sign in to access your account
+              </p>
+            </div>
+
+            <div className="my-1 border-t border-gray-200" />
+            <button
+              onClick={() => {
+                setShowAccountMenu(false);
+                setShowLoginModal(true);
+              }}
+              className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-100"
+            >
+              Log in
+            </button>
+
+            <button
+              onClick={() => {
+                setShowAccountMenu(false);
+                setShowSignupModal(true);
+              }}
+              className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-100"
+            >
+              Sign up
+            </button>
+          </div>
+        )}
       </div>
       {lockingSession && !showPinSetup && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
@@ -667,6 +868,163 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
           </div>
         </div>
       )}
+
+      {showSignupModal && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4">
+          <div className="relative w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
+
+            <button
+              onClick={() => setShowSignupModal(false)}
+              className="absolute right-4 top-4 rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+              title="Close"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="mb-7 text-center">
+              <h2 className="text-2xl font-semibold text-gray-900">
+                Create your account
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Sign up to get started with AI Support
+              </p>
+            </div>
+
+            {signupError && (
+              <p className="mb-4 text-sm text-red-600">
+                {signupError}
+              </p>
+            )}
+            {signupSuccess && (
+              <p className="mb-4 text-sm text-green-600">
+                {signupSuccess}
+              </p>
+            )}
+            <div className="space-y-4">
+              <input
+                type="text"
+                placeholder="Full name"
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-700"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+
+              <input
+                type="email"
+                placeholder="Email address"
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-700"
+                autoComplete="off"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+
+              <input
+                type="password"
+                placeholder="Password"
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-700"
+                autoComplete="off"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+
+              <input
+                type="password"
+                placeholder="Confirm password"
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-700"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+
+              <button
+                onClick={handleSignup}
+                disabled={isSigningUp}
+                className="w-full rounded-xl bg-gray-900 py-3 text-sm font-medium text-white hover:bg-gray-800 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSigningUp ? "Creating account..." : "Create account"}
+              </button>
+            </div>
+
+            <p className="mt-6 text-center text-sm text-gray-500">
+              Already have an account?{" "}
+              <button className="font-medium text-gray-900 hover:underline">
+                Log in
+              </button>
+            </p>
+
+          </div>
+        </div>
+      )}
+
+      {showLoginModal && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4">
+          <div className="relative w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
+
+            <button
+              onClick={() => setShowLoginModal(false)}
+              className="absolute right-4 top-4 rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+              title="Close"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="mb-7 text-center">
+              <h2 className="text-2xl font-semibold text-gray-900">
+                Welcome back
+              </h2>
+
+              <p className="mt-2 text-sm text-gray-500">
+                Log in to your AI Support account
+              </p>
+            </div>
+
+            {loginError && (
+              <p className="mb-4 text-sm text-red-600">
+                {loginError}
+              </p>
+            )}
+            <div className="space-y-4">
+              <input
+                type="email"
+                placeholder="Email address"
+                autoComplete="email"
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
+              />
+              <input
+                type="password"
+                placeholder="Password"
+                autoComplete="current-password"
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
+              />
+            </div>
+            <button
+              onClick={handleLogin}
+              className="mt-5 w-full rounded-xl bg-gray-900 py-3 text-sm font-medium text-white hover:bg-gray-800"
+            >
+              Log in
+            </button>
+
+            <p className="mt-6 text-center text-sm text-gray-500">
+              Don't have an account?{" "}
+              <button className="font-medium text-gray-900 hover:underline"
+                onClick={() => {
+                  setShowLoginModal(false);
+                  setShowSignupModal(true);
+                  setLoginError("");
+                }}
+              >
+                Sign up
+              </button>
+            </p>
+
+          </div>
+        </div>
+      )}
+
     </aside>
   );
 }

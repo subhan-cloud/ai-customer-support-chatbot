@@ -461,7 +461,7 @@ function ChatWindow() {
   }
 
   async function handleSelectConversation(selectedSessionId) {
-    console.log("Selected conversation:", selectedSessionId);
+    
     // Check if the selected conversation is locked
     if (lockedSessions.includes(selectedSessionId)) {
       setUnlockSession(selectedSessionId);
