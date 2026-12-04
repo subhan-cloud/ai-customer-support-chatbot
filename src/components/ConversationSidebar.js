@@ -52,6 +52,14 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
   const [loginError, setLoginError] = useState("");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loggedInCustomer, setLoggedInCustomer] = useState(null);
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [showProfileModal, setShowProfileModal] = useState(false);
+  const [customerProfile, setCustomerProfile] = useState(null);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
+  const [profileError, setProfileError] = useState("");
+  const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [editedFullName, setEditedFullName] = useState("");
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   async function handleLogin() {
     setLoginError("");
@@ -83,10 +91,10 @@ function ConversationSidebar({ sessions, activeSessionId, onSelectConversation,
       }
 
       setLoggedInCustomer(data.customer);
-setShowLoginModal(false);
-setLoginEmail("");
-setLoginPassword("");
-setLoginError("");
+      setShowLoginModal(false);
+      setLoginEmail("");
+      setLoginPassword("");
+      setLoginError("");
 
     } catch (error) {
       console.error("Login error:", error);
@@ -96,6 +104,92 @@ setLoginError("");
     }
 
     // Login API will be connected next.
+  }
+
+  async function handleLogout() {
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error("Logout failed.");
+      }
+
+      setLoggedInCustomer(null);
+      setShowAccountMenu(false);
+
+      // Show your existing success toast here if desired.
+    } catch (error) {
+      console.error("Logout error:", error);
+    }
+  }
+
+  async function handleOpenProfile() {
+    setShowAccountMenu(false);
+    setShowProfileModal(true);
+    setIsLoadingProfile(true);
+    setProfileError("");
+
+    try {
+      const response = await fetch("/api/customer/profile");
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to load profile.");
+      }
+
+      setCustomerProfile(data.customer);
+      setEditedFullName(data.customer.fullName);
+      setIsEditingProfile(false);
+    } catch (error) {
+      setProfileError(error.message);
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  }
+
+  async function handleSaveProfile() {
+    if (!editedFullName.trim()) {
+      setProfileError("Full name is required.");
+      return;
+    }
+
+    setIsSavingProfile(true);
+    setProfileError("");
+
+    try {
+      const response = await fetch("/api/customer/profile/update", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          fullName: editedFullName,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to update profile.");
+      }
+
+      setCustomerProfile((previous) => ({
+        ...previous,
+        ...data.customer,
+      }));
+
+      setLoggedInCustomer(data.customer);
+      setIsEditingProfile(false);
+
+      // Show your existing success toast here if desired.
+    } catch (error) {
+      setProfileError(error.message);
+    } finally {
+      setIsSavingProfile(false);
+    }
   }
 
   async function handleSignup() {
@@ -157,22 +251,24 @@ setLoginError("");
   }
 
   useEffect(() => {
-  async function checkCustomerSession() {
-    try {
-      const response = await fetch("/api/auth/me");
+    async function checkCustomerSession() {
+      try {
+        const response = await fetch("/api/auth/me");
 
-      if (!response.ok) return;
+        if (!response.ok) return;
 
-      const data = await response.json();
+        const data = await response.json();
 
-      setLoggedInCustomer(data.customer);
-    } catch (error) {
-      console.error("Customer session check error:", error);
+        setLoggedInCustomer(data.customer);
+      } catch (error) {
+        console.error("Customer session check error:", error);
+      } finally {
+        setIsCheckingSession(false);
+      }
     }
-  }
 
-  checkCustomerSession();
-}, []);
+    checkCustomerSession();
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -626,11 +722,19 @@ setLoginError("");
 
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-gray-800">
-              {loggedInCustomer ? loggedInCustomer.fullName : "Guest User"}
+              {isCheckingSession
+                ? "Checking account..."
+                : loggedInCustomer
+                  ? loggedInCustomer.fullName
+                  : "Guest User"}
             </p>
             <p className="truncate text-xs text-gray-500">
-  {loggedInCustomer ? loggedInCustomer.email : "Free Plan"}
-</p>
+              {isCheckingSession
+                ? "Please wait..."
+                : loggedInCustomer
+                  ? loggedInCustomer.email
+                  : "Free Plan"}
+            </p>
           </div>
 
           <MoreHorizontal size={19} className="text-gray-500" />
@@ -640,33 +744,58 @@ setLoginError("");
           <div className="absolute bottom-full left-0 z-50 mb-2 w-full rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
             <div className="px-3 py-2">
               <p className="text-sm font-semibold text-gray-800">
-                Welcome to AI Support
+                {loggedInCustomer
+                  ? `Welcome, ${loggedInCustomer.fullName}`
+                  : "Welcome to AI Support"}
               </p>
+
               <p className="text-xs text-gray-500">
-                Sign in to access your account
+                {loggedInCustomer
+                  ? loggedInCustomer.email
+                  : "Sign in to access your account"}
               </p>
             </div>
 
             <div className="my-1 border-t border-gray-200" />
-            <button
-              onClick={() => {
-                setShowAccountMenu(false);
-                setShowLoginModal(true);
-              }}
-              className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-100"
-            >
-              Log in
-            </button>
+            {loggedInCustomer ? (
+              <>
+                <button
+                  onClick={handleOpenProfile}
+                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-100"
+                >
+                  My Profile
+                </button>
 
-            <button
-              onClick={() => {
-                setShowAccountMenu(false);
-                setShowSignupModal(true);
-              }}
-              className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-100"
-            >
-              Sign up
-            </button>
+                <button
+                  onClick={handleLogout}
+                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-red-600 hover:bg-red-50"
+                >
+                  Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  onClick={() => {
+                    setShowAccountMenu(false);
+                    setShowLoginModal(true);
+                  }}
+                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-100"
+                >
+                  Log in
+                </button>
+
+                <button
+                  onClick={() => {
+                    setShowAccountMenu(false);
+                    setShowSignupModal(true);
+                  }}
+                  className="w-full rounded-lg px-3 py-2.5 text-left text-sm text-gray-700 hover:bg-gray-100"
+                >
+                  Sign up
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -913,8 +1042,8 @@ setLoginError("");
               <input
                 type="email"
                 placeholder="Email address"
-                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-700"
                 autoComplete="off"
+                className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-700"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
@@ -923,7 +1052,7 @@ setLoginError("");
                 type="password"
                 placeholder="Password"
                 className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-700"
-                autoComplete="off"
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
@@ -947,7 +1076,14 @@ setLoginError("");
 
             <p className="mt-6 text-center text-sm text-gray-500">
               Already have an account?{" "}
-              <button className="font-medium text-gray-900 hover:underline">
+              <button
+                className="font-medium text-gray-900 hover:underline"
+                onClick={() => {
+                  setShowSignupModal(false);
+                  setShowLoginModal(true);
+                  setSignupError("");
+                }}
+              >
                 Log in
               </button>
             </p>
@@ -987,7 +1123,7 @@ setLoginError("");
               <input
                 type="email"
                 placeholder="Email address"
-                autoComplete="email"
+                autoComplete="off"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
@@ -995,7 +1131,7 @@ setLoginError("");
               <input
                 type="password"
                 placeholder="Password"
-                autoComplete="current-password"
+                autoComplete="new-password"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}
                 className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
@@ -1021,6 +1157,130 @@ setLoginError("");
               </button>
             </p>
 
+          </div>
+        </div>
+      )}
+
+      {showProfileModal && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4">
+          <div className="relative w-full max-w-md rounded-2xl bg-white p-8 shadow-2xl">
+            <button
+              onClick={() => setShowProfileModal(false)}
+              className="absolute right-4 top-4 rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+              title="Close"
+            >
+              <X size={20} />
+            </button>
+
+            <div className="mb-7 text-center">
+              <h2 className="text-2xl font-semibold text-gray-900">
+                My Profile
+              </h2>
+
+              {!isEditingProfile && !isLoadingProfile && customerProfile && (
+                <button
+                  onClick={() => {
+                    setEditedFullName(customerProfile.fullName);
+                    setIsEditingProfile(true);
+                    setProfileError("");
+                  }}
+                  className="mt-3 text-sm font-medium text-blue-600 hover:text-blue-700"
+                >
+                  Edit Profile
+                </button>
+              )}
+
+              <p className="mt-2 text-sm text-gray-500">
+                Manage your customer account information
+              </p>
+            </div>
+
+            {isLoadingProfile && (
+              <p className="py-6 text-center text-sm text-gray-500">
+                Loading your profile...
+              </p>
+            )}
+
+            {profileError && (
+              <p className="py-4 text-center text-sm text-red-600">
+                {profileError}
+              </p>
+            )}
+
+            {!isLoadingProfile && customerProfile && (
+              <div className="space-y-4">
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-600">
+                    Full Name
+                  </label>
+
+                  {isEditingProfile ? (
+                    <input
+                      type="text"
+                      value={editedFullName}
+                      onChange={(e) => setEditedFullName(e.target.value)}
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 text-sm text-gray-800 outline-none focus:border-blue-500"
+                      placeholder="Enter your full name"
+                    />
+                  ) : (
+                    <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800">
+                      {customerProfile.fullName}
+                    </div>
+                  )}
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-600">
+                    Email Address
+                  </label>
+                  <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800">
+                    {customerProfile.email}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-600">
+                    Customer ID
+                  </label>
+                  <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-xs text-gray-600 break-all">
+                    {customerProfile.id}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-gray-600">
+                    Member Since
+                  </label>
+                  <div className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-800">
+                    {new Date(customerProfile.createdAt).toLocaleDateString()}
+                  </div>
+                </div>
+
+                {isEditingProfile && (
+                  <div className="flex gap-3 pt-4">
+                    <button
+                      onClick={handleSaveProfile}
+                      disabled={isSavingProfile}
+                      className="flex-1 rounded-xl bg-gray-900 px-4 py-3 text-sm font-medium text-white hover:bg-gray-800 disabled:opacity-50"
+                    >
+                      {isSavingProfile ? "Saving..." : "Save Changes"}
+                    </button>
+
+                    <button
+                      onClick={() => {
+                        setIsEditingProfile(false);
+                        setEditedFullName(customerProfile.fullName);
+                        setProfileError("");
+                      }}
+                      disabled={isSavingProfile}
+                      className="flex-1 rounded-xl border border-gray-300 px-4 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
