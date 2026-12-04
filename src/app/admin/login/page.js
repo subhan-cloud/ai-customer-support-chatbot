@@ -30,10 +30,10 @@ export default function AdminLoginPage() {
             const data = await response.json();
 
             if (!response.ok) {
-                throw new Error(data.error || "Login failed");
+                throw new Error(data.message || "Login failed");
             }
 
-            router.replace("/documents");
+            router.replace("/admin/customers");
 
         } catch (error) {
             setError(error.message);
