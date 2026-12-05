@@ -10,6 +10,8 @@ export default function CustomersPage() {
     const [selectedCustomer, setSelectedCustomer] = useState(null);
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
     const [isDeletingCustomer, setIsDeletingCustomer] = useState(false);
+    const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false);
+    const [customerToDelete, setCustomerToDelete] = useState(null);
 
     const filteredCustomers = customers.filter((customer) => {
         const search = searchTerm.trim().toLowerCase();
@@ -91,13 +93,7 @@ export default function CustomersPage() {
     }
 
     async function handleDeleteCustomer() {
-        if (!selectedCustomer || isDeletingCustomer) return;
-
-        const confirmed = window.confirm(
-            `Are you sure you want to permanently delete ${selectedCustomer.fullName}? Their support tickets will be preserved.`
-        );
-
-        if (!confirmed) return;
+        if (!customerToDelete || isDeletingCustomer) return;
 
         setIsDeletingCustomer(true);
         setError("");
@@ -109,7 +105,7 @@ export default function CustomersPage() {
                     "Content-Type": "application/json",
                 },
                 body: JSON.stringify({
-                    customerId: selectedCustomer._id,
+                    customerId: customerToDelete._id,
                 }),
             });
 
@@ -121,11 +117,13 @@ export default function CustomersPage() {
 
             setCustomers((previousCustomers) =>
                 previousCustomers.filter(
-                    (customer) => customer._id !== selectedCustomer._id
+                    (customer) => customer._id !== customerToDelete._id
                 )
             );
 
-            setSelectedCustomer(null);
+            setShowDeleteConfirmation(false);
+setCustomerToDelete(null);
+setSelectedCustomer(null);
 
         } catch (error) {
             setError(error.message);
@@ -310,7 +308,11 @@ export default function CustomersPage() {
                                         : "Suspend Customer"}
                             </button>
                             <button
-                                onClick={handleDeleteCustomer}
+                               onClick={() => {
+    setCustomerToDelete(selectedCustomer);
+    setSelectedCustomer(null);
+    setShowDeleteConfirmation(true);
+}}
                                 disabled={isDeletingCustomer || isUpdatingStatus}
                                 className="w-full rounded-lg bg-red-600 px-4 py-3 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
                             >
@@ -320,6 +322,44 @@ export default function CustomersPage() {
                     </div>
                 </div>
             )}
+            {showDeleteConfirmation && customerToDelete && (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 className="text-xl font-semibold text-gray-900">
+                Delete Customer?
+            </h2>
+
+            <p className="mt-3 text-sm leading-6 text-gray-600">
+                Are you sure you want to permanently delete{" "}
+                <span className="font-semibold text-gray-900">
+                    {customerToDelete.fullName}
+                </span>
+                ? Their support tickets will be preserved.
+            </p>
+
+            <div className="mt-6 flex justify-end gap-3">
+                <button
+                    onClick={() => {
+    setShowDeleteConfirmation(false);
+    setCustomerToDelete(null);
+}}
+                    disabled={isDeletingCustomer}
+                    className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                >
+                    Cancel
+                </button>
+
+                <button
+                    onClick={handleDeleteCustomer}
+                    disabled={isDeletingCustomer}
+                    className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                >
+                    {isDeletingCustomer ? "Deleting..." : "Confirm Delete"}
+                </button>
+            </div>
+        </div>
+    </div>
+)}
         </div>
     );
 }
