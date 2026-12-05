@@ -35,24 +35,25 @@ export default function DocumentsPage() {
     }
 
     useEffect(() => {
-    async function checkAdmin() {
-        try {
-            const response = await fetch("/api/admin/me");
+        async function checkAdmin() {
+            try {
+                const response = await fetch("/api/admin/me");
+                console.log("Documents admin check:", response.status);
 
-            if (!response.ok) {
+                if (!response.ok) {
+                    router.replace("/admin/login");
+                    return;
+                }
+
+                await fetchDocuments();
+
+            } catch (error) {
                 router.replace("/admin/login");
-                return;
             }
-
-            await fetchDocuments();
-
-        } catch (error) {
-            router.replace("/admin/login");
         }
-    }
 
-    checkAdmin();
-}, []);
+        checkAdmin();
+    }, []);
 
     function handleFileChange(event) {
         const file = event.target.files[0];
@@ -169,36 +170,37 @@ export default function DocumentsPage() {
     }
 
     async function handleLogout() {
-    try {
-        await fetch("/api/admin/logout", {
-            method: "POST",
-        });
+        try {
+            await fetch("/api/admin/logout", {
+                method: "POST",
+            });
 
-        router.replace("/admin/login");
+            router.replace("/admin/login");
 
-    } catch (error) {
-        console.error("Logout error:", error);
+        } catch (error) {
+            console.error("Logout error:", error);
+        }
     }
-}
 
     const filteredDocuments = documents.filter((document) =>
         document.filename.toLowerCase().includes(searchTerm.toLowerCase())
     );
+    
     return (
         <div className="min-h-screen bg-gray-100 p-6">
             <div className="mx-auto max-w-5xl">
                 <div className="flex items-center justify-between">
-    <h1 className="text-2xl font-bold text-gray-800">
-        Document Management
-    </h1>
+                    <h1 className="text-2xl font-bold text-gray-800">
+                        Document Management
+                    </h1>
 
-    <button
-        onClick={handleLogout}
-        className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700"
-    >
-        Logout
-    </button>
-</div>
+                    <button
+                        onClick={handleLogout}
+                        className="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-red-700"
+                    >
+                        Logout
+                    </button>
+                </div>
                 <p className="mt-2 text-gray-500">
                     Upload and manage documents used by your AI chatbot.
                 </p>
@@ -280,10 +282,10 @@ export default function DocumentsPage() {
 
                                         <p
                                             className={`mt-2 inline-block rounded-full px-3 py-1 text-xs font-medium ${document.status === "completed"
-                                                    ? "bg-green-100 text-green-700"
-                                                    : document.status === "processing"
-                                                        ? "bg-yellow-100 text-yellow-700"
-                                                        : "bg-red-100 text-red-700"
+                                                ? "bg-green-100 text-green-700"
+                                                : document.status === "processing"
+                                                    ? "bg-yellow-100 text-yellow-700"
+                                                    : "bg-red-100 text-red-700"
                                                 }`}
                                         >
                                             {document.status}

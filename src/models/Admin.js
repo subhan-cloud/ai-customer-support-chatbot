@@ -16,7 +16,7 @@ const adminSchema = new mongoose.Schema(
         },
         role: {
             type: String,
-            enum: ["admin", "editor"],
+            enum: ["admin", "editor", "agent"],
             default: "admin",
         },
     },

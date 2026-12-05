@@ -122,8 +122,8 @@ export default function CustomersPage() {
             );
 
             setShowDeleteConfirmation(false);
-setCustomerToDelete(null);
-setSelectedCustomer(null);
+            setCustomerToDelete(null);
+            setSelectedCustomer(null);
 
         } catch (error) {
             setError(error.message);
@@ -308,11 +308,11 @@ setSelectedCustomer(null);
                                         : "Suspend Customer"}
                             </button>
                             <button
-                               onClick={() => {
-    setCustomerToDelete(selectedCustomer);
-    setSelectedCustomer(null);
-    setShowDeleteConfirmation(true);
-}}
+                                onClick={() => {
+                                    setCustomerToDelete(selectedCustomer);
+                                    setSelectedCustomer(null);
+                                    setShowDeleteConfirmation(true);
+                                }}
                                 disabled={isDeletingCustomer || isUpdatingStatus}
                                 className="w-full rounded-lg bg-red-600 px-4 py-3 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
                             >
@@ -323,43 +323,43 @@ setSelectedCustomer(null);
                 </div>
             )}
             {showDeleteConfirmation && customerToDelete && (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
-        <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <h2 className="text-xl font-semibold text-gray-900">
-                Delete Customer?
-            </h2>
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                        <h2 className="text-xl font-semibold text-gray-900">
+                            Delete Customer?
+                        </h2>
 
-            <p className="mt-3 text-sm leading-6 text-gray-600">
-                Are you sure you want to permanently delete{" "}
-                <span className="font-semibold text-gray-900">
-                    {customerToDelete.fullName}
-                </span>
-                ? Their support tickets will be preserved.
-            </p>
+                        <p className="mt-3 text-sm leading-6 text-gray-600">
+                            Are you sure you want to permanently delete{" "}
+                            <span className="font-semibold text-gray-900">
+                                {customerToDelete.fullName}
+                            </span>
+                            ? Their support tickets will be preserved.
+                        </p>
 
-            <div className="mt-6 flex justify-end gap-3">
-                <button
-                    onClick={() => {
-    setShowDeleteConfirmation(false);
-    setCustomerToDelete(null);
-}}
-                    disabled={isDeletingCustomer}
-                    className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
-                >
-                    Cancel
-                </button>
+                        <div className="mt-6 flex justify-end gap-3">
+                            <button
+                                onClick={() => {
+                                    setShowDeleteConfirmation(false);
+                                    setCustomerToDelete(null);
+                                }}
+                                disabled={isDeletingCustomer}
+                                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+                            >
+                                Cancel
+                            </button>
 
-                <button
-                    onClick={handleDeleteCustomer}
-                    disabled={isDeletingCustomer}
-                    className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
-                >
-                    {isDeletingCustomer ? "Deleting..." : "Confirm Delete"}
-                </button>
-            </div>
-        </div>
-    </div>
-)}
+                            <button
+                                onClick={handleDeleteCustomer}
+                                disabled={isDeletingCustomer}
+                                className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                            >
+                                {isDeletingCustomer ? "Deleting..." : "Confirm Delete"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

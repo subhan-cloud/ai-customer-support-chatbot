@@ -30,6 +30,13 @@ export async function POST(request) {
       );
     }
 
+    if (admin.role !== "admin") {
+  return NextResponse.json(
+    { error: "Administrator access required." },
+    { status: 403 }
+  );
+}
+
     // Verify password
     const isPasswordValid = await bcrypt.compare(
       password,
