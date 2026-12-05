@@ -1,0 +1,133 @@
+
+import { NextResponse } from "next/server";
+import { cookies } from "next/headers";
+import { jwtVerify } from "jose";
+import connectDB from "@/lib/mongodb";
+import Ticket from "@/models/Ticket";
+import Customer from "@/models/Customer";
+
+export async function POST(request) {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get("customerToken")?.value;
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Please log in first." },
+        { status: 401 }
+      );
+    }
+
+    const secret = new TextEncoder().encode(
+      process.env.JWT_SECRET
+    );
+
+    const { payload } = await jwtVerify(token, secret);
+
+    if (payload.role !== "customer" || !payload.customerId) {
+      return NextResponse.json(
+        { message: "Invalid customer session." },
+        { status: 401 }
+      );
+    }
+
+    await connectDB();
+
+    const customer = await Customer.findById(payload.customerId);
+
+    if (!customer || customer.status === "suspended") {
+      return NextResponse.json(
+        { message: "Your account cannot create tickets." },
+        { status: 403 }
+      );
+    }
+
+    const { subject, description } = await request.json();
+
+    if (!subject?.trim() || !description?.trim()) {
+      return NextResponse.json(
+        { message: "Subject and description are required." },
+        { status: 400 }
+      );
+    }
+
+    const ticket = await Ticket.create({
+      customer: customer._id,
+      subject: subject.trim(),
+      description: description.trim(),
+    });
+
+    return NextResponse.json(
+      {
+        message: "Support ticket created successfully.",
+        ticket,
+      },
+      { status: 201 }
+    );
+
+  } catch (error) {
+    console.error("Create ticket error:", error);
+
+    return NextResponse.json(
+      { message: "Failed to create support ticket." },
+      { status: 500 }
+    );
+  }
+}
+
+
+export async function GET() {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get("customerToken")?.value;
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Please log in first." },
+        { status: 401 }
+      );
+    }
+
+    const secret = new TextEncoder().encode(
+      process.env.JWT_SECRET
+    );
+
+    const { payload } = await jwtVerify(token, secret);
+
+    if (payload.role !== "customer" || !payload.customerId) {
+      return NextResponse.json(
+        { message: "Invalid customer session." },
+        { status: 401 }
+      );
+    }
+
+    await connectDB();
+
+    const customer = await Customer.findById(payload.customerId);
+
+    if (!customer || customer.status === "suspended") {
+      return NextResponse.json(
+        { message: "Your account cannot access tickets." },
+        { status: 403 }
+      );
+    }
+
+    const tickets = await Ticket.find({
+      customer: customer._id,
+    }).sort({ createdAt: -1 });
+
+    return NextResponse.json({
+      tickets,
+      totalTickets: tickets.length,
+    });
+
+  } catch (error) {
+    console.error("Fetch tickets error:", error);
+
+    return NextResponse.json(
+      { message: "Failed to fetch support tickets." },
+      { status: 500 }
+    );
+  }
+}
+

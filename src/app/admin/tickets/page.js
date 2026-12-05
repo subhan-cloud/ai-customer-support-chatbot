@@ -1,0 +1,157 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+
+export default function AdminTicketsPage() {
+    const [tickets, setTickets] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+
+    useEffect(() => {
+        async function fetchTickets() {
+            try {
+                const response = await fetch("/api/admin/tickets");
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || "Failed to fetch tickets.");
+                }
+
+                setTickets(data.tickets);
+            } catch (error) {
+                setError(error.message);
+            } finally {
+                setIsLoading(false);
+            }
+        }
+
+        fetchTickets();
+    }, []);
+
+    async function handleUpdateStatus(ticketId, newStatus) {
+        if (isUpdatingStatus) return;
+
+        setIsUpdatingStatus(true);
+        setError("");
+
+        try {
+            const response = await fetch("/api/admin/tickets", {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    ticketId,
+                    status: newStatus,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Failed to update ticket status.");
+            }
+
+            setTickets((previousTickets) =>
+                previousTickets.map((ticket) =>
+                    ticket._id === ticketId
+                        ? { ...ticket, status: data.ticket.status }
+                        : ticket
+                )
+            );
+
+        } catch (error) {
+            setError(error.message);
+        } finally {
+            setIsUpdatingStatus(false);
+        }
+    }
+
+    return (
+        <div className="min-h-screen bg-gray-50 p-8">
+            <div className="mx-auto max-w-7xl">
+                <h1 className="text-2xl font-bold text-gray-900">
+                    Ticket Management
+                </h1>
+
+                <p className="mt-2 text-sm text-gray-500">
+                    View and manage customer support tickets.
+                </p>
+
+                {isLoading ? (
+                    <p className="mt-8 text-gray-500">
+                        Loading tickets...
+                    </p>
+                ) : error ? (
+                    <p className="mt-8 text-red-600">{error}</p>
+                ) : tickets.length === 0 ? (
+                    <div className="mt-8 rounded-xl border bg-white p-8 text-center">
+                        <h2 className="font-semibold text-gray-800">
+                            No support tickets found
+                        </h2>
+                        <p className="mt-2 text-sm text-gray-500">
+                            Customer support tickets will appear here.
+                        </p>
+                    </div>
+                ) : (
+                    <div className="mt-8 overflow-x-auto rounded-xl border bg-white">
+                        <table className="w-full text-left text-sm">
+                            <thead className="border-b bg-gray-50 text-gray-600">
+                                <tr>
+                                    <th className="px-6 py-4">Subject</th>
+                                    <th className="px-6 py-4">Customer</th>
+                                    <th className="px-6 py-4">Email</th>
+                                    <th className="px-6 py-4">Status</th>
+                                    <th className="px-6 py-4">Created</th>
+                                </tr>
+                            </thead>
+
+                            <tbody className="divide-y">
+                                {tickets.map((ticket) => (
+                                    <tr key={ticket._id} className="hover:bg-gray-50">
+                                        <td className="px-6 py-4 font-medium text-gray-900">
+                                            {ticket.subject}
+                                        </td>
+
+                                        <td className="px-6 py-4 text-gray-700">
+                                            {ticket.customer?.fullName || "Unknown"}
+                                        </td>
+
+                                        <td className="px-6 py-4 text-gray-600">
+                                            {ticket.customer?.email || "Unavailable"}
+                                        </td>
+
+
+                                        <td className="px-6 py-4">
+                                            <select
+                                                value={ticket.status}
+                                                onChange={(e) =>
+                                                    handleUpdateStatus(ticket._id, e.target.value)
+                                                }
+                                                disabled={isUpdatingStatus}
+                                                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none focus:border-blue-500 disabled:opacity-50"
+                                            >
+                                                <option value="open">Open</option>
+                                                <option value="in-progress">In Progress</option>
+                                                <option value="resolved">Resolved</option>
+                                                <option value="closed">Closed</option>
+                                            </select>
+                                        </td>
+
+
+                                        <td className="px-6 py-4 text-gray-500">
+                                            {new Date(ticket.createdAt).toLocaleDateString()}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+
+}
