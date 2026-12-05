@@ -19,6 +19,11 @@ const customerSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    status: {
+            type: String,
+            enum: ["active", "suspended"],
+            default: "active",
+        },
   },
   { timestamps: true }
 );

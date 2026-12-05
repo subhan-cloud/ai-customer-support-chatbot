@@ -42,23 +42,34 @@ export async function GET() {
 
         await connectDB();
 
-const customer = await Customer.findById(payload.customerId)
-  .select("fullName email");
+        const customer = await Customer.findById(payload.customerId)
+            .select("fullName email status");
 
-if (!customer) {
-  return NextResponse.json(
-    { message: "Customer account not found." },
-    { status: 401 }
-  );
-}
+        if (!customer) {
+            return NextResponse.json(
+                { message: "Customer account not found." },
+                { status: 401 }
+            );
+        }
 
-return NextResponse.json({
-  customer: {
-    id: customer._id.toString(),
-    fullName: customer.fullName,
-    email: customer.email,
-  },
-});
+        if (customer.status === "suspended") {
+            const response = NextResponse.json(
+                { message: "Your account has been suspended." },
+                { status: 403 }
+            );
+
+            response.cookies.delete("customerToken");
+
+            return response;
+        }
+
+        return NextResponse.json({
+            customer: {
+                id: customer._id.toString(),
+                fullName: customer.fullName,
+                email: customer.email,
+            },
+        });
 
     } catch (error) {
         console.error("Customer session error:", error);

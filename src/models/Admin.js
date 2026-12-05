@@ -15,10 +15,10 @@ const adminSchema = new mongoose.Schema(
             required: true,
         },
         role: {
-    type: String,
-    enum: ["admin", "editor"],
-    default: "admin",
-},
+            type: String,
+            enum: ["admin", "editor"],
+            default: "admin",
+        },
     },
     { timestamps: true }
 );

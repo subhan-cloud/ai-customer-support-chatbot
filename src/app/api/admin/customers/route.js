@@ -17,7 +17,7 @@ export async function GET() {
     await connectDB();
 
     const customers = await Customer.find()
-      .select("fullName email createdAt")
+      .select("fullName email createdAt status")
       .sort({ createdAt: -1 });
 
     return NextResponse.json({
@@ -29,6 +29,55 @@ export async function GET() {
 
     return NextResponse.json(
       { message: "Failed to fetch customers." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request) {
+  try {
+    const admin = await verifyAdmin();
+
+    if (!admin) {
+      return NextResponse.json(
+        { message: "Unauthorized. Admin access required." },
+        { status: 401 }
+      );
+    }
+
+    const { customerId, status } = await request.json();
+
+    if (!customerId || !["active", "suspended"].includes(status)) {
+      return NextResponse.json(
+        { message: "Invalid customer ID or account status." },
+        { status: 400 }
+      );
+    }
+
+    await connectDB();
+
+    const customer = await Customer.findByIdAndUpdate(
+      customerId,
+      { status },
+      { new: true, runValidators: true }
+    ).select("fullName email status");
+
+    if (!customer) {
+      return NextResponse.json(
+        { message: "Customer not found." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json({
+      message: "Customer status updated successfully.",
+      customer,
+    });
+  } catch (error) {
+    console.error("Update customer status error:", error);
+
+    return NextResponse.json(
+      { message: "Failed to update customer status." },
       { status: 500 }
     );
   }
