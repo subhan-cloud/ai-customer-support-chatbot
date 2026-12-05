@@ -116,7 +116,7 @@ export default function AdminTicketsPage() {
                                         </td>
 
                                         <td className="px-6 py-4 text-gray-700">
-                                            {ticket.customer?.fullName || "Unknown"}
+                                            {ticket.customer?.fullName || "Deleted Customer"}
                                         </td>
 
                                         <td className="px-6 py-4 text-gray-600">

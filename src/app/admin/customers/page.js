@@ -9,6 +9,7 @@ export default function CustomersPage() {
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedCustomer, setSelectedCustomer] = useState(null);
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+    const [isDeletingCustomer, setIsDeletingCustomer] = useState(false);
 
     const filteredCustomers = customers.filter((customer) => {
         const search = searchTerm.trim().toLowerCase();
@@ -86,6 +87,50 @@ export default function CustomersPage() {
             setError(error.message);
         } finally {
             setIsUpdatingStatus(false);
+        }
+    }
+
+    async function handleDeleteCustomer() {
+        if (!selectedCustomer || isDeletingCustomer) return;
+
+        const confirmed = window.confirm(
+            `Are you sure you want to permanently delete ${selectedCustomer.fullName}? Their support tickets will be preserved.`
+        );
+
+        if (!confirmed) return;
+
+        setIsDeletingCustomer(true);
+        setError("");
+
+        try {
+            const response = await fetch("/api/admin/customers", {
+                method: "DELETE",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    customerId: selectedCustomer._id,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Failed to delete customer.");
+            }
+
+            setCustomers((previousCustomers) =>
+                previousCustomers.filter(
+                    (customer) => customer._id !== selectedCustomer._id
+                )
+            );
+
+            setSelectedCustomer(null);
+
+        } catch (error) {
+            setError(error.message);
+        } finally {
+            setIsDeletingCustomer(false);
         }
     }
 
@@ -254,8 +299,8 @@ export default function CustomersPage() {
                                 onClick={handleUpdateStatus}
                                 disabled={isUpdatingStatus}
                                 className={`mt-6 w-full rounded-lg px-4 py-3 text-sm font-medium text-white disabled:opacity-50 ${selectedCustomer.status === "suspended"
-                                        ? "bg-green-600 hover:bg-green-700"
-                                        : "bg-red-600 hover:bg-red-700"
+                                    ? "bg-green-600 hover:bg-green-700"
+                                    : "bg-red-600 hover:bg-red-700"
                                     }`}
                             >
                                 {isUpdatingStatus
@@ -263,6 +308,13 @@ export default function CustomersPage() {
                                     : selectedCustomer.status === "suspended"
                                         ? "Activate Customer"
                                         : "Suspend Customer"}
+                            </button>
+                            <button
+                                onClick={handleDeleteCustomer}
+                                disabled={isDeletingCustomer || isUpdatingStatus}
+                                className="w-full rounded-lg bg-red-600 px-4 py-3 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
+                            >
+                                {isDeletingCustomer ? "Deleting..." : "Delete Customer"}
                             </button>
                         </div>
                     </div>
