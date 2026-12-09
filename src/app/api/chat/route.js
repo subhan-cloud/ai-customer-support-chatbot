@@ -9,7 +9,6 @@ const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
 });
 
-
 async function verifyConversationAccess(request, sessionId, conversation) {
   // Unlocked conversations do not need PIN verification
   if (!conversation || !conversation.isLocked) {
@@ -53,7 +52,6 @@ async function verifyConversationAccess(request, sessionId, conversation) {
     );
   }
 }
-
 
 // Your existing POST function
 export async function POST(request) {

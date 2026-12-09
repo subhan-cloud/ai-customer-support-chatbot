@@ -9,6 +9,12 @@ const conversationSchema = new mongoose.Schema(
       unique: true,
     },
 
+    assignedAgent: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Admin",
+      default: null,
+    },
+
     isLocked: {
       type: Boolean,
       default: false,
