@@ -10,6 +10,11 @@ const adminSchema = new mongoose.Schema(
             lowercase: true,
             trim: true,
         },
+        fullName: {
+            type: String,
+            required: true,
+            trim: true,
+        },
         passwordHash: {
             type: String,
             required: true,
