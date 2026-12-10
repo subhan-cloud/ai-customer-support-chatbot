@@ -106,7 +106,12 @@ function ChatWindow() {
 
         const formattedMessages = data.messages.map((item) => ({
           message: item.text,
-          sender: item.role === "user" ? "You" : "AI Assistant",
+          sender:
+            item.role === "user"
+              ? "You"
+              : item.role === "agent"
+                ? "Support Agent"
+                : "AI Assistant",
         }));
 
         if (formattedMessages.length > 0) {
@@ -138,6 +143,48 @@ function ChatWindow() {
       behavior: "smooth",
     });
   }, [messages, isLoading]);
+
+
+useEffect(() => {
+    if (!sessionId || showUnlockModal) return;
+
+    const interval = setInterval(async () => {
+        try {
+            const response = await fetch(
+                `/api/chat?sessionId=${sessionId}`
+            );
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+
+            const formattedMessages = data.messages.map((item) => ({
+                message: item.text,
+                sender:
+                    item.role === "user"
+                        ? "You"
+                        : item.role === "agent"
+                        ? "Support Agent"
+                        : "AI Assistant",
+                feedback: item.feedback || null,
+            }));
+
+            setMessages((previousMessages) => {
+                if (formattedMessages.length > previousMessages.length) {
+                    return formattedMessages;
+                }
+
+                return previousMessages;
+            });
+
+        } catch (error) {
+            console.error("Message polling error:", error);
+        }
+    }, 3000);
+
+    return () => clearInterval(interval);
+}, [sessionId, showUnlockModal]);
+
 
   function handleNewChat() {
     const newSessionId = crypto.randomUUID();
@@ -436,7 +483,12 @@ function ChatWindow() {
 
       const formattedMessages = chatData.messages.map((item) => ({
         message: item.text,
-        sender: item.role === "user" ? "You" : "AI Assistant",
+        sender:
+          item.role === "user"
+            ? "You"
+            : item.role === "agent"
+              ? "Support Agent"
+              : "AI Assistant",
       }));
 
       if (isUnlockForDelete) {
@@ -461,7 +513,7 @@ function ChatWindow() {
   }
 
   async function handleSelectConversation(selectedSessionId) {
-    
+
     // Check if the selected conversation is locked
     if (lockedSessions.includes(selectedSessionId)) {
       setUnlockSession(selectedSessionId);
@@ -481,7 +533,12 @@ function ChatWindow() {
 
     const formattedMessages = data.messages.map((item) => ({
       message: item.text,
-      sender: item.role === "user" ? "You" : "AI Assistant",
+      sender:
+        item.role === "user"
+          ? "You"
+          : item.role === "agent"
+            ? "Support Agent"
+            : "AI Assistant",
       feedback: item.feedback || null,
     }));
 

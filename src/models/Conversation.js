@@ -29,13 +29,18 @@ const conversationSchema = new mongoose.Schema(
       {
         role: {
           type: String,
-          enum: ["user", "model"],
+          enum: ["user", "model", "agent"],
           required: true,
         },
         text: {
           type: String,
           required: true,
         },
+        senderId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Admin",
+    default: null,
+},
         feedback: {
           type: String,
           enum: ["positive", "negative"],
