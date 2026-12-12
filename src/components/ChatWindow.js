@@ -37,6 +37,7 @@ function ChatWindow() {
   const [isUnlockForDelete, setIsUnlockForDelete] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const assignmentNotified = useRef(false);
+  const completionNotified = useRef(false);
   const [toast, setToast] = useState({
     message: "",
     type: "",
@@ -166,6 +167,18 @@ function ChatWindow() {
 
           assignmentNotified.current = true;
         }
+
+        if (
+  data.handoffStatus === "completed" &&
+  !completionNotified.current
+) {
+  setToast({
+    message: "Your human support session has been completed.",
+    type: "success",
+  });
+
+  completionNotified.current = true;
+}
 
         if (data.handoffStatus !== "assigned") {
           assignmentNotified.current = false;
