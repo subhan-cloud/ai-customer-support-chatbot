@@ -10,35 +10,35 @@ export default function AdminConversationsPage() {
     const [agents, setAgents] = useState([]);
 
     const handleAssignAgent = async (conversationId, agentId) => {
-    try {
-        const response = await fetch("/api/admin/conversations", {
-            method: "PATCH",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-                conversationId,
-                agentId,
-            }),
-        });
+        try {
+            const response = await fetch("/api/admin/conversations", {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    conversationId,
+                    agentId,
+                }),
+            });
 
-        const data = await response.json();
+            const data = await response.json();
 
-        if (!response.ok) {
-            throw new Error(data.message || "Failed to assign agent.");
+            if (!response.ok) {
+                throw new Error(data.message || "Failed to assign agent.");
+            }
+
+            setConversations((prev) =>
+                prev.map((conversation) =>
+                    conversation._id === conversationId
+                        ? { ...conversation, assignedAgent: agentId || null }
+                        : conversation
+                )
+            );
+        } catch (error) {
+            alert(error.message);
         }
-
-        setConversations((prev) =>
-            prev.map((conversation) =>
-                conversation._id === conversationId
-                    ? { ...conversation, assignedAgent: agentId || null }
-                    : conversation
-            )
-        );
-    } catch (error) {
-        alert(error.message);
-    }
-};
+    };
 
     useEffect(() => {
         const fetchConversations = async () => {
@@ -69,6 +69,26 @@ export default function AdminConversationsPage() {
 
         fetchConversations();
     }, []);
+
+
+useEffect(() => {
+    const interval = setInterval(async () => {
+        try {
+            const response = await fetch("/api/admin/conversations");
+
+            if (!response.ok) return;
+
+            const data = await response.json();
+
+            setConversations(data.conversations || []);
+        } catch (error) {
+            console.error("Conversation polling error:", error);
+        }
+    }, 3000);
+
+    return () => clearInterval(interval);
+}, []);
+
 
     if (isLoading) {
         return <div className="p-8 text-gray-600">Loading conversations...</div>;
@@ -114,6 +134,18 @@ export default function AdminConversationsPage() {
                                     {conversation.assignedAgent
                                         ? "Assigned"
                                         : "Unassigned"}
+                                </p>
+                                <p className="mt-2 text-sm text-gray-700">
+                                    Human Support Request:{" "}
+                                    <span
+                                        className={
+                                            conversation.handoffStatus === "requested"
+                                                ? "font-semibold text-orange-600"
+                                                : "text-gray-500"
+                                        }
+                                    >
+                                        {conversation.handoffStatus || "none"}
+                                    </span>
                                 </p>
                                 <div className="mt-4">
                                     <label className="mb-2 block text-sm font-medium text-gray-700">

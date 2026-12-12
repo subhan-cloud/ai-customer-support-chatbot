@@ -14,6 +14,11 @@ const conversationSchema = new mongoose.Schema(
       ref: "Admin",
       default: null,
     },
+    handoffStatus: {
+      type: String,
+      enum: ["none", "requested", "assigned", "completed"],
+      default: "none",
+    },
 
     isLocked: {
       type: Boolean,
@@ -37,10 +42,10 @@ const conversationSchema = new mongoose.Schema(
           required: true,
         },
         senderId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "Admin",
-    default: null,
-},
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Admin",
+          default: null,
+        },
         feedback: {
           type: String,
           enum: ["positive", "negative"],

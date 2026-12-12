@@ -611,6 +611,38 @@ useEffect(() => {
     }
   }
 
+
+const handleHumanHandoff = async () => {
+  try {
+    const response = await fetch("/api/chat/handoff", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ sessionId }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Handoff request failed.");
+    }
+
+    setToast({
+      message: "Human support requested successfully!",
+      type: "success",
+    });
+  } catch (error) {
+    console.error("Human handoff error:", error);
+
+    setToast({
+      message: error.message || "Something went wrong.",
+      type: "error",
+    });
+  }
+};
+
+
   return (
     <div className="flex h-full">
       {isSidebarOpen && (
@@ -690,6 +722,14 @@ useEffect(() => {
 
 
         <div className="border-t border-gray-200 p-4">
+<button
+  onClick={handleHumanHandoff}
+  className="mb-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+>
+  Talk to a Human
+</button>
+
+
           <ChatInput
             onSend={handleSendMessage}
             isLoading={isLoading}
