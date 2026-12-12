@@ -93,6 +93,13 @@ export async function POST(request, { params }) {
             );
         }
 
+        if (conversation.handoffStatus === "completed") {
+    return NextResponse.json(
+        { message: "This support conversation has already been completed." },
+        { status: 400 }
+    );
+}
+
         const newMessage = {
             role: "agent",
             text: text.trim(),
@@ -117,4 +124,58 @@ export async function POST(request, { params }) {
         );
     }
 }
+
+export async function PATCH(request, { params }) {
+    try {
+        const agent = await verifyAgent();
+
+        if (!agent) {
+            return NextResponse.json(
+                { message: "Unauthorized. Agent access required." },
+                { status: 401 }
+            );
+        }
+
+        const { id } = await params;
+
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return NextResponse.json(
+                { message: "Invalid conversation ID." },
+                { status: 400 }
+            );
+        }
+
+        await connectDB();
+
+        const conversation = await Conversation.findOne({
+            _id: id,
+            assignedAgent: agent.agentId,
+        });
+
+        if (!conversation) {
+            return NextResponse.json(
+                { message: "Conversation not found or not assigned to you." },
+                { status: 404 }
+            );
+        }
+
+        conversation.handoffStatus = "completed";
+
+        await conversation.save();
+
+        return NextResponse.json({
+            message: "Human support completed successfully.",
+            conversation,
+        });
+
+    } catch (error) {
+        console.error("Complete support error:", error);
+
+        return NextResponse.json(
+            { message: "Failed to complete human support." },
+            { status: 500 }
+        );
+    }
+}
+
 

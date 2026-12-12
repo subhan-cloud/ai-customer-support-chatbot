@@ -36,6 +36,7 @@ function ChatWindow() {
   const [unlockError, setUnlockError] = useState("");
   const [isUnlockForDelete, setIsUnlockForDelete] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const assignmentNotified = useRef(false);
   const [toast, setToast] = useState({
     message: "",
     type: "",
@@ -144,49 +145,61 @@ function ChatWindow() {
     });
   }, [messages, isLoading]);
 
-
-useEffect(() => {
+  useEffect(() => {
     if (!sessionId || showUnlockModal) return;
 
     const interval = setInterval(async () => {
-        try {
-            const response = await fetch(
-                `/api/chat?sessionId=${sessionId}`
-            );
+      try {
+        const response = await fetch(
+          `/api/chat?sessionId=${sessionId}`
+        );
 
-            if (!response.ok) return;
+        if (!response.ok) return;
 
-            const data = await response.json();
+        const data = await response.json();
 
-            const formattedMessages = data.messages.map((item) => ({
-                message: item.text,
-                sender:
-                    item.role === "user"
-                        ? "You"
-                        : item.role === "agent"
-                        ? "Support Agent"
-                        : "AI Assistant",
-                feedback: item.feedback || null,
-            }));
+        if (data.handoffStatus === "assigned" && !assignmentNotified.current) {
+          setToast({
+            message: "A support agent has been assigned to your conversation!",
+            type: "success",
+          });
 
-            setMessages((previousMessages) => {
-                if (formattedMessages.length > previousMessages.length) {
-                    return formattedMessages;
-                }
-
-                return previousMessages;
-            });
-
-        } catch (error) {
-            console.error("Message polling error:", error);
+          assignmentNotified.current = true;
         }
+
+        if (data.handoffStatus !== "assigned") {
+          assignmentNotified.current = false;
+        }
+
+        const formattedMessages = data.messages.map((item) => ({
+          message: item.text,
+          sender:
+            item.role === "user"
+              ? "You"
+              : item.role === "agent"
+                ? "Support Agent"
+                : "AI Assistant",
+          feedback: item.feedback || null,
+        }));
+
+        setMessages((previousMessages) => {
+          if (formattedMessages.length > previousMessages.length) {
+            return formattedMessages;
+          }
+
+          return previousMessages;
+        });
+
+      } catch (error) {
+        console.error("Message polling error:", error);
+      }
     }, 3000);
 
     return () => clearInterval(interval);
-}, [sessionId, showUnlockModal]);
-
+  }, [sessionId, showUnlockModal]);
 
   function handleNewChat() {
+    assignmentNotified.current = false;
     const newSessionId = crypto.randomUUID();
 
     const sessions = JSON.parse(
@@ -376,13 +389,24 @@ useEffect(() => {
 
       const data = await response.json();
 
-      setMessages((previousMessages) => [
-        ...previousMessages,
-        {
-          message: data.reply,
-          sender: "AI Assistant",
-        },
-      ]);
+      if (data.handoffActive) {
+        setMessages((previousMessages) => [
+          ...previousMessages,
+          {
+            message: data.message,
+            sender: "Support Agent",
+          },
+        ]);
+      } else {
+        setMessages((previousMessages) => [
+          ...previousMessages,
+          {
+            message: data.reply,
+            sender: "AI Assistant",
+          },
+        ]);
+      }
+
       setEditMessage(null);
       setEditingIndex(null);
     } catch (error) {
@@ -611,37 +635,35 @@ useEffect(() => {
     }
   }
 
+  const handleHumanHandoff = async () => {
+    try {
+      const response = await fetch("/api/chat/handoff", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ sessionId }),
+      });
 
-const handleHumanHandoff = async () => {
-  try {
-    const response = await fetch("/api/chat/handoff", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ sessionId }),
-    });
+      const data = await response.json();
 
-    const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.message || "Handoff request failed.");
+      }
 
-    if (!response.ok) {
-      throw new Error(data.message || "Handoff request failed.");
+      setToast({
+        message: "Human support requested successfully!",
+        type: "success",
+      });
+    } catch (error) {
+      console.error("Human handoff error:", error);
+
+      setToast({
+        message: error.message || "Something went wrong.",
+        type: "error",
+      });
     }
-
-    setToast({
-      message: "Human support requested successfully!",
-      type: "success",
-    });
-  } catch (error) {
-    console.error("Human handoff error:", error);
-
-    setToast({
-      message: error.message || "Something went wrong.",
-      type: "error",
-    });
-  }
-};
-
+  };
 
   return (
     <div className="flex h-full">
@@ -722,12 +744,12 @@ const handleHumanHandoff = async () => {
 
 
         <div className="border-t border-gray-200 p-4">
-<button
-  onClick={handleHumanHandoff}
-  className="mb-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
->
-  Talk to a Human
-</button>
+          <button
+            onClick={handleHumanHandoff}
+            className="mb-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+          >
+            Talk to a Human
+          </button>
 
 
           <ChatInput

@@ -91,6 +91,26 @@ if (!latestUserMessage) {
 
 const userQuestion = latestUserMessage.parts[0].text;
 
+// Stop AI responses when human support is active
+if (
+  existingConversation &&
+  ["requested", "assigned"].includes(existingConversation.handoffStatus)
+) {
+  if (!regenerate && !edit) {
+    existingConversation.messages.push({
+      role: "user",
+      text: userQuestion,
+    });
+
+    await existingConversation.save();
+  }
+
+  return Response.json({
+    handoffActive: true,
+    message: "Your message has been sent to human support. Please wait for an agent to respond.",
+  });
+}
+
 // Retrieve relevant document chunks
 const relevantChunks = await retrieveRelevantChunks(userQuestion);
 
@@ -268,8 +288,9 @@ if (accessError) {
 }
 
   return Response.json({
-    messages: conversation ? conversation.messages : [],
-  });
+  messages: conversation ? conversation.messages : [],
+  handoffStatus: conversation?.handoffStatus || "none",
+});
 }
 
 export async function DELETE(request) {

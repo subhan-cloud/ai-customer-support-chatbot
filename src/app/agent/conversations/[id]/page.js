@@ -13,6 +13,7 @@ export default function AgentConversationPage() {
     const [error, setError] = useState("");
     const [messageText, setMessageText] = useState("");
     const [isSending, setIsSending] = useState(false);
+    const [isCompleting, setIsCompleting] = useState(false);
 
     useEffect(() => {
         const fetchConversation = async () => {
@@ -43,81 +44,109 @@ export default function AgentConversationPage() {
     }, [id]);
 
 
-useEffect(() => {
-    if (!id) return;
+    useEffect(() => {
+        if (!id) return;
 
-    const interval = setInterval(async () => {
+        const interval = setInterval(async () => {
+            try {
+                const response = await fetch(
+                    `/api/agent/conversations/${id}`
+                );
+
+                if (!response.ok) return;
+
+                const data = await response.json();
+
+                setConversation((previousConversation) => {
+                    if (!previousConversation) {
+                        return data.conversation;
+                    }
+
+                    const previousMessages = previousConversation.messages;
+                    const newMessages = data.conversation.messages;
+
+                    if (
+                        previousMessages.length !== newMessages.length
+                    ) {
+                        return data.conversation;
+                    }
+
+                    return previousConversation;
+                });
+
+            } catch (error) {
+                console.error("Agent message polling error:", error);
+            }
+        }, 3000);
+
+        return () => clearInterval(interval);
+    }, [id]);
+
+    const handleSendMessage = async (e) => {
+        e.preventDefault();
+
+        if (!messageText.trim() || isSending) return;
+
         try {
-            const response = await fetch(
-                `/api/agent/conversations/${id}`
-            );
+            setIsSending(true);
 
-            if (!response.ok) return;
+            const response = await fetch(`/api/agent/conversations/${id}`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    text: messageText,
+                }),
+            });
 
             const data = await response.json();
 
-            setConversation((previousConversation) => {
-                if (!previousConversation) {
-                    return data.conversation;
-                }
+            if (!response.ok) {
+                setError(data.message || "Failed to send message.");
+                return;
+            }
 
-                const previousMessages = previousConversation.messages;
-                const newMessages = data.conversation.messages;
-
-                if (
-                    previousMessages.length !== newMessages.length
-                ) {
-                    return data.conversation;
-                }
-
-                return previousConversation;
-            });
+            setConversation(data.conversation);
+            setMessageText("");
+            setError("");
 
         } catch (error) {
-            console.error("Agent message polling error:", error);
+            console.error("Send message error:", error);
+            setError("Something went wrong while sending the message.");
+        } finally {
+            setIsSending(false);
         }
-    }, 3000);
-
-    return () => clearInterval(interval);
-}, [id]);
+    };
 
 
-    const handleSendMessage = async (e) => {
-    e.preventDefault();
+    const handleCompleteSupport = async () => {
+        if (isCompleting) return;
 
-    if (!messageText.trim() || isSending) return;
+        try {
+            setIsCompleting(true);
 
-    try {
-        setIsSending(true);
+            const response = await fetch(`/api/agent/conversations/${id}`, {
+                method: "PATCH",
+            });
 
-        const response = await fetch(`/api/agent/conversations/${id}`, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-                text: messageText,
-            }),
-        });
+            const data = await response.json();
 
-        const data = await response.json();
+            if (!response.ok) {
+                setError(data.message || "Failed to complete support.");
+                return;
+            }
 
-        if (!response.ok) {
-            setError(data.message || "Failed to send message.");
-            return;
+            setConversation(data.conversation);
+            setError("");
+
+        } catch (error) {
+            console.error("Complete support error:", error);
+            setError("Something went wrong while completing support.");
+        } finally {
+            setIsCompleting(false);
         }
-
-        setConversation(data.conversation);
-        setMessageText("");
-        setError("");
-
-    } catch (error) {
-        console.error("Send message error:", error);
-        setError("Something went wrong while sending the message.");
-    } finally {
-        setIsSending(false);
-    }
-};
+    };
 
     if (isLoading) {
         return (
@@ -158,6 +187,18 @@ useEffect(() => {
                     </div>
 
                     <button
+                        onClick={handleCompleteSupport}
+                        disabled={isCompleting || conversation.handoffStatus === "completed"}
+                        className="rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                        {conversation.handoffStatus === "completed"
+                            ? "Support Completed"
+                            : isCompleting
+                                ? "Completing..."
+                                : "Complete Support"}
+                    </button>
+
+                    <button
                         onClick={() => router.push("/agent/dashboard")}
                         className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100"
                     >
@@ -176,16 +217,16 @@ useEffect(() => {
                             <div
                                 key={message._id}
                                 className={`flex ${message.role === "user"
-                                        ? "justify-start"
-                                        : "justify-end"
+                                    ? "justify-start"
+                                    : "justify-end"
                                     }`}
                             >
                                 <div
                                     className={`max-w-[80%] rounded-xl p-4 ${message.role === "user"
-                                            ? "bg-gray-100 text-gray-900"
-                                            : message.role === "agent"
-                                                ? "bg-green-100 text-gray-900"
-                                                : "bg-blue-100 text-gray-900"
+                                        ? "bg-gray-100 text-gray-900"
+                                        : message.role === "agent"
+                                            ? "bg-green-100 text-gray-900"
+                                            : "bg-blue-100 text-gray-900"
                                         }`}
                                 >
                                     <p className="mb-2 text-xs font-semibold text-gray-500">
@@ -204,24 +245,25 @@ useEffect(() => {
                         ))}
                     </div>
                     <div className="mt-6 border-t border-gray-200 pt-5">
-    <form onSubmit={handleSendMessage} className="flex gap-3">
-        <input
-            type="text"
-            value={messageText}
-            onChange={(e) => setMessageText(e.target.value)}
-            placeholder="Type your reply to the customer..."
-            className="flex-1 rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-        />
+                        <form onSubmit={handleSendMessage} className="flex gap-3">
+                            <input
+                                type="text"
+                                value={messageText}
+                                disabled={conversation.handoffStatus === "completed"}
+                                onChange={(e) => setMessageText(e.target.value)}
+                                placeholder="Type your reply to the customer..."
+                                className="flex-1 rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                            />
 
-        <button
-            type="submit"
-            disabled={!messageText.trim() || isSending}
-            className="rounded-lg bg-blue-600 px-6 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-            {isSending ? "Sending..." : "Send"}
-        </button>
-    </form>
-</div>
+                            <button
+                                type="submit"
+                                disabled={!messageText.trim() || isSending || conversation.handoffStatus === "completed"}
+                                className="rounded-lg bg-blue-600 px-6 py-3 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {isSending ? "Sending..." : "Send"}
+                            </button>
+                        </form>
+                    </div>
 
                 </div>
             </div>
