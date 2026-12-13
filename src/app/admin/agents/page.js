@@ -210,6 +210,7 @@ export default function AgentsPage() {
                                         <th className="px-6 py-4 font-medium">Name</th>
                                         <th className="px-6 py-4 font-medium">Email</th>
                                         <th className="px-6 py-4 font-medium">Role</th>
+                                        <th className="px-6 py-4 font-medium">Availability</th>
                                         <th className="px-6 py-4 font-medium">Created</th>
                                     </tr>
                                 </thead>
@@ -226,6 +227,21 @@ export default function AgentsPage() {
                                             <td className="px-6 py-4">
                                                 <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
                                                     Agent
+                                                </span>
+                                            </td>
+                                            <td className="px-6 py-4">
+                                                <span
+                                                    className={`rounded-full px-3 py-1 text-xs font-medium ${agent.availability === "available"
+                                                            ? "bg-green-50 text-green-700"
+                                                            : agent.availability === "busy"
+                                                                ? "bg-yellow-50 text-yellow-700"
+                                                                : "bg-gray-100 text-gray-600"
+                                                        }`}
+                                                >
+                                                    {agent.availability
+                                                        ? agent.availability.charAt(0).toUpperCase() +
+                                                        agent.availability.slice(1)
+                                                        : "Offline"}
                                                 </span>
                                             </td>
                                             <td className="px-6 py-4 text-gray-600">

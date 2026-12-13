@@ -85,7 +85,7 @@ export async function GET() {
         await connectDB();
 
         const agents = await Admin.find({ role: "agent" })
-            .select("fullName email role createdAt")
+            .select("fullName email role availability createdAt")
             .sort({ createdAt: -1 });
 
         return NextResponse.json({ agents });

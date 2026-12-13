@@ -13,37 +13,37 @@ export default function AgentDashboard() {
     const [isConversationsLoading, setIsConversationsLoading] = useState(true);
     const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
 
-const handleAvailabilityChange = async (availability) => {
-    try {
-        setIsUpdatingAvailability(true);
+    const handleAvailabilityChange = async (availability) => {
+        try {
+            setIsUpdatingAvailability(true);
 
-        const response = await fetch("/api/agent/me", {
-            method: "PATCH",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ availability }),
-        });
+            const response = await fetch("/api/agent/me", {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ availability }),
+            });
 
-        const data = await response.json();
+            const data = await response.json();
 
-        if (!response.ok) {
-            alert(data.message || "Failed to update availability.");
-            return;
+            if (!response.ok) {
+                alert(data.message || "Failed to update availability.");
+                return;
+            }
+
+            setAgent((previousAgent) => ({
+                ...previousAgent,
+                availability: data.availability,
+            }));
+
+        } catch (error) {
+            console.error("Availability update error:", error);
+            alert("Something went wrong while updating availability.");
+        } finally {
+            setIsUpdatingAvailability(false);
         }
-
-        setAgent((previousAgent) => ({
-            ...previousAgent,
-            availability: data.availability,
-        }));
-
-    } catch (error) {
-        console.error("Availability update error:", error);
-        alert("Something went wrong while updating availability.");
-    } finally {
-        setIsUpdatingAvailability(false);
-    }
-};
+    };
 
     const handleLogout = async () => {
         try {
@@ -143,6 +143,28 @@ const handleAvailabilityChange = async (availability) => {
                     <p className="mt-1 text-sm text-gray-600">
                         Role: {agent.role}
                     </p>
+                    <div className="mt-4">
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                            My Availability
+                        </label>
+
+                        <select
+                            value={agent.availability || "offline"}
+                            onChange={(e) => handleAvailabilityChange(e.target.value)}
+                            disabled={isUpdatingAvailability}
+                            className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                        >
+                            <option value="available">Available</option>
+                            <option value="busy">Busy</option>
+                            <option value="offline">Offline</option>
+                        </select>
+
+                        {isUpdatingAvailability && (
+                            <p className="mt-2 text-xs text-gray-500">
+                                Updating availability...
+                            </p>
+                        )}
+                    </div>
                 </div>
             )}
 
