@@ -11,6 +11,39 @@ export default function AgentDashboard() {
     const [assignedConversations, setAssignedConversations] = useState(0);
     const [conversations, setConversations] = useState([]);
     const [isConversationsLoading, setIsConversationsLoading] = useState(true);
+    const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
+
+const handleAvailabilityChange = async (availability) => {
+    try {
+        setIsUpdatingAvailability(true);
+
+        const response = await fetch("/api/agent/me", {
+            method: "PATCH",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ availability }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            alert(data.message || "Failed to update availability.");
+            return;
+        }
+
+        setAgent((previousAgent) => ({
+            ...previousAgent,
+            availability: data.availability,
+        }));
+
+    } catch (error) {
+        console.error("Availability update error:", error);
+        alert("Something went wrong while updating availability.");
+    } finally {
+        setIsUpdatingAvailability(false);
+    }
+};
 
     const handleLogout = async () => {
         try {
@@ -136,65 +169,65 @@ export default function AgentDashboard() {
             </div>
 
             <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-    <h2 className="text-lg font-semibold text-gray-900">
-        My Assigned Conversations
-    </h2>
+                <h2 className="text-lg font-semibold text-gray-900">
+                    My Assigned Conversations
+                </h2>
 
-    {isConversationsLoading ? (
-        <p className="mt-6 text-sm text-gray-500">
-            Loading conversations...
-        </p>
-    ) : conversations.length === 0 ? (
-        <p className="mt-6 text-center text-sm text-gray-500">
-            No conversations assigned to you yet.
-        </p>
-    ) : (
-        <div className="mt-6 space-y-4">
-            {conversations.map((conversation) => {
-                const latestCustomerMessage = [...conversation.messages]
-                    .reverse()
-                    .find((message) => message.role === "user");
+                {isConversationsLoading ? (
+                    <p className="mt-6 text-sm text-gray-500">
+                        Loading conversations...
+                    </p>
+                ) : conversations.length === 0 ? (
+                    <p className="mt-6 text-center text-sm text-gray-500">
+                        No conversations assigned to you yet.
+                    </p>
+                ) : (
+                    <div className="mt-6 space-y-4">
+                        {conversations.map((conversation) => {
+                            const latestCustomerMessage = [...conversation.messages]
+                                .reverse()
+                                .find((message) => message.role === "user");
 
-                return (
-                    <div
-                        key={conversation._id}
-                        className="rounded-lg border border-gray-200 p-4"
-                    >
-                        <h3 className="font-semibold text-gray-900">
-                            Customer Conversation
-                        </h3>
+                            return (
+                                <div
+                                    key={conversation._id}
+                                    className="rounded-lg border border-gray-200 p-4"
+                                >
+                                    <h3 className="font-semibold text-gray-900">
+                                        Customer Conversation
+                                    </h3>
 
-                        <p className="mt-2 text-sm text-gray-500">
-                            Session ID: {conversation.sessionId}
-                        </p>
+                                    <p className="mt-2 text-sm text-gray-500">
+                                        Session ID: {conversation.sessionId}
+                                    </p>
 
-                        <p className="mt-2 text-sm text-gray-700">
-                            Latest Customer Message:{" "}
-                            {latestCustomerMessage?.text || "No customer message yet."}
-                        </p>
+                                    <p className="mt-2 text-sm text-gray-700">
+                                        Latest Customer Message:{" "}
+                                        {latestCustomerMessage?.text || "No customer message yet."}
+                                    </p>
 
-                        <p className="mt-2 text-xs text-gray-500">
-                            Total Messages: {conversation.messages.length}
-                        </p>
+                                    <p className="mt-2 text-xs text-gray-500">
+                                        Total Messages: {conversation.messages.length}
+                                    </p>
 
-                        <p className="mt-1 text-xs text-gray-500">
-                            Last Updated:{" "}
-                            {new Date(conversation.updatedAt).toLocaleString()}
-                        </p>
-                        <button
-    onClick={() =>
-        router.push(`/agent/conversations/${conversation._id}`)
-    }
-    className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
->
-    Open Conversation
-</button>
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        Last Updated:{" "}
+                                        {new Date(conversation.updatedAt).toLocaleString()}
+                                    </p>
+                                    <button
+                                        onClick={() =>
+                                            router.push(`/agent/conversations/${conversation._id}`)
+                                        }
+                                        className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                                    >
+                                        Open Conversation
+                                    </button>
+                                </div>
+                            );
+                        })}
                     </div>
-                );
-            })}
-        </div>
-    )}
-</div>
+                )}
+            </div>
 
             <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 <h2 className="text-lg font-semibold text-gray-900">

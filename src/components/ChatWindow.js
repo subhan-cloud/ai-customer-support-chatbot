@@ -195,13 +195,7 @@ function ChatWindow() {
           feedback: item.feedback || null,
         }));
 
-        setMessages((previousMessages) => {
-          if (formattedMessages.length > previousMessages.length) {
-            return formattedMessages;
-          }
-
-          return previousMessages;
-        });
+        setMessages(formattedMessages);
 
       } catch (error) {
         console.error("Message polling error:", error);
