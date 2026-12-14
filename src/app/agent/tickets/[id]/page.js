@@ -13,6 +13,8 @@ export default function AgentTicketDetailsPage() {
     const [error, setError] = useState("");
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
     const [successMessage, setSuccessMessage] = useState("");
+    const [replyMessage, setReplyMessage] = useState("");
+    const [isSendingReply, setIsSendingReply] = useState(false);
 
     useEffect(() => {
         async function fetchTicket() {
@@ -37,6 +39,29 @@ export default function AgentTicketDetailsPage() {
             fetchTicket();
         }
     }, [id]);
+
+    useEffect(() => {
+        if (!ticket) return;
+
+        const interval = setInterval(async () => {
+            try {
+                const response = await fetch(
+                    `/api/agent/tickets/${id}`
+                );
+
+                if (!response.ok) return;
+
+                const data = await response.json();
+
+                setTicket(data.ticket);
+
+            } catch (error) {
+                console.error("Agent ticket polling error:", error);
+            }
+        }, 3000);
+
+        return () => clearInterval(interval);
+    }, [id, ticket?._id]);
 
     async function handleStatusChange(newStatus) {
         try {
@@ -68,6 +93,45 @@ export default function AgentTicketDetailsPage() {
             setError("Something went wrong while updating the ticket.");
         } finally {
             setIsUpdatingStatus(false);
+        }
+    }
+
+    async function handleSendReply() {
+        if (!replyMessage.trim()) return;
+
+        try {
+            setIsSendingReply(true);
+            setError("");
+            setSuccessMessage("");
+
+            const response = await fetch(
+                `/api/agent/tickets/${id}/replies`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        message: replyMessage,
+                    }),
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                setError(data.message || "Failed to send reply.");
+                return;
+            }
+
+            setTicket(data.ticket);
+            setReplyMessage("");
+            setSuccessMessage("Reply sent successfully!");
+
+        } catch (error) {
+            setError("Something went wrong while sending your reply.");
+        } finally {
+            setIsSendingReply(false);
         }
     }
 
@@ -161,6 +225,70 @@ export default function AgentTicketDetailsPage() {
                         </p>
                     </div>
 
+                    {/* Ticket Conversation */}
+                    <div className="mt-8 border-t border-gray-200 pt-6">
+                        <h2 className="text-lg font-semibold text-gray-900">
+                            Ticket Conversation
+                        </h2>
+
+                        {!ticket.replies || ticket.replies.length === 0 ? (
+                            <p className="mt-4 text-sm text-gray-500">
+                                No replies yet. You can start the conversation with the customer.
+                            </p>
+                        ) : (
+                            <div className="mt-4 space-y-4">
+                                {ticket.replies?.map((reply, index) => (
+                                    <div
+                                        key={reply._id || index}
+                                        className={`max-w-xl rounded-xl p-4 ${reply.senderRole === "agent"
+                                            ? "ml-auto bg-blue-50"
+                                            : "mr-auto bg-gray-100"
+                                            }`}
+                                    >
+                                        <p className="mb-2 text-xs font-semibold uppercase text-gray-500">
+                                            {reply.senderRole === "agent" ? "You (Agent)" : "Customer"}
+                                        </p>
+
+                                        <p className="whitespace-pre-wrap text-sm text-gray-800">
+                                            {reply.message}
+                                        </p>
+
+                                        <p className="mt-2 text-right text-xs text-gray-400">
+                                            {new Date(reply.createdAt).toLocaleString()}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                        {/* Agent Reply Input */}
+                        <div className="mt-6 border-t border-gray-200 pt-5">
+                            <textarea
+                                value={replyMessage}
+                                onChange={(e) => setReplyMessage(e.target.value)}
+                                placeholder="Type your reply to the customer..."
+                                rows={4}
+                                disabled={
+                                    isSendingReply ||
+                                    ["resolved", "closed"].includes(ticket.status)
+                                }
+                                className="w-full rounded-xl border border-gray-300 p-4 text-sm outline-none focus:border-blue-500 disabled:bg-gray-100"
+                            />
+
+                            <div className="mt-3 flex justify-end">
+                                <button
+                                    onClick={handleSendReply}
+                                    disabled={
+                                        !replyMessage.trim() ||
+                                        isSendingReply ||
+                                        ["resolved", "closed"].includes(ticket.status)
+                                    }
+                                    className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {isSendingReply ? "Sending..." : "Send Reply"}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

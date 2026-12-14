@@ -30,6 +30,28 @@ const ticketSchema = new mongoose.Schema(
       enum: ["open", "in-progress", "resolved", "closed"],
       default: "open",
     },
+    replies: [
+      {
+        sender: {
+          type: mongoose.Schema.Types.ObjectId,
+          required: true,
+        },
+        senderRole: {
+          type: String,
+          enum: ["customer", "agent"],
+          required: true,
+        },
+        message: {
+          type: String,
+          required: true,
+          trim: true,
+        },
+        createdAt: {
+          type: Date,
+          default: Date.now,
+        },
+      },
+    ],
   },
   { timestamps: true }
 );

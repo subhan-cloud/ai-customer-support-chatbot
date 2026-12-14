@@ -25,10 +25,10 @@ const adminSchema = new mongoose.Schema(
             default: "admin",
         },
         availability: {
-    type: String,
-    enum: ["available", "busy", "offline"],
-    default: "offline",
-},
+            type: String,
+            enum: ["available", "busy", "offline"],
+            default: "offline",
+        },
     },
     { timestamps: true }
 );
