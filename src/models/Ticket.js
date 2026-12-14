@@ -4,9 +4,14 @@ import mongoose from "mongoose";
 const ticketSchema = new mongoose.Schema(
   {
     customer: {
-  type: mongoose.Schema.Types.ObjectId,
-  ref: "Customer",
-},
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Customer",
+    },
+    assignedAgent: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Admin",
+      default: null,
+    },
 
     subject: {
       type: String,

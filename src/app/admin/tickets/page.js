@@ -8,6 +8,8 @@ export default function AdminTicketsPage() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState("");
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+    const [agents, setAgents] = useState([]);
+    const [isUpdatingAssignment, setIsUpdatingAssignment] = useState(false);
 
     useEffect(() => {
         async function fetchTickets() {
@@ -28,6 +30,25 @@ export default function AdminTicketsPage() {
         }
 
         fetchTickets();
+    }, []);
+
+    useEffect(() => {
+        async function fetchAgents() {
+            try {
+                const response = await fetch("/api/admin/agents");
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.message || "Failed to fetch agents.");
+                }
+
+                setAgents(data.agents || []);
+            } catch (error) {
+                setError(error.message);
+            }
+        }
+
+        fetchAgents();
     }, []);
 
     async function handleUpdateStatus(ticketId, newStatus) {
@@ -69,6 +90,45 @@ export default function AdminTicketsPage() {
         }
     }
 
+    async function handleAssignAgent(ticketId, assignedAgent) {
+        if (isUpdatingAssignment) return;
+
+        setIsUpdatingAssignment(true);
+        setError("");
+
+        try {
+            const response = await fetch("/api/admin/tickets", {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    ticketId,
+                    assignedAgent: assignedAgent || null,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Failed to assign agent.");
+            }
+
+            setTickets((previousTickets) =>
+                previousTickets.map((ticket) =>
+                    ticket._id === ticketId
+                        ? { ...ticket, assignedAgent: data.ticket.assignedAgent }
+                        : ticket
+                )
+            );
+
+        } catch (error) {
+            setError(error.message);
+        } finally {
+            setIsUpdatingAssignment(false);
+        }
+    }
+
     return (
         <div className="min-h-screen bg-gray-50 p-8">
             <div className="mx-auto max-w-7xl">
@@ -104,6 +164,7 @@ export default function AdminTicketsPage() {
                                     <th className="px-6 py-4">Customer</th>
                                     <th className="px-6 py-4">Email</th>
                                     <th className="px-6 py-4">Status</th>
+                                    <th className="px-6 py-4">Assigned Agent</th>
                                     <th className="px-6 py-4">Created</th>
                                 </tr>
                             </thead>
@@ -140,6 +201,24 @@ export default function AdminTicketsPage() {
                                             </select>
                                         </td>
 
+                                        <td className="px-6 py-4">
+                                            <select
+                                                value={ticket.assignedAgent?._id || ""}
+                                                onChange={(e) =>
+                                                    handleAssignAgent(ticket._id, e.target.value)
+                                                }
+                                                disabled={isUpdatingAssignment}
+                                                className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-xs font-medium text-gray-700 outline-none focus:border-blue-500 disabled:opacity-50"
+                                            >
+                                                <option value="">Unassigned</option>
+
+                                                {agents.map((agent) => (
+                                                    <option key={agent._id} value={agent._id}>
+                                                        {agent.fullName}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </td>
 
                                         <td className="px-6 py-4 text-gray-500">
                                             {new Date(ticket.createdAt).toLocaleDateString()}

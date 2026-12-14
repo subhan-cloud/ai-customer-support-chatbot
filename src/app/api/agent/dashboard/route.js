@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Conversation from "@/models/Conversation";
 import { verifyAgent } from "@/lib/agentAuth";
+import Ticket from "@/models/Ticket";
 
 export async function GET() {
     try {
@@ -21,8 +22,20 @@ export async function GET() {
             assignedAgent: agent.agentId,
         });
 
+        const openTickets = await Ticket.countDocuments({
+            assignedAgent: agent.agentId,
+            status: "open",
+        });
+
+        const resolvedTickets = await Ticket.countDocuments({
+            assignedAgent: agent.agentId,
+            status: "resolved",
+        });
+
         return NextResponse.json({
             assignedConversations,
+            openTickets,
+            resolvedTickets,
         });
     } catch (error) {
         console.error("Agent dashboard API error:", error);

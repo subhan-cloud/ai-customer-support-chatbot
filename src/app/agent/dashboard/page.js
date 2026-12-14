@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+
 export default function AgentDashboard() {
     const router = useRouter();
 
@@ -12,6 +13,10 @@ export default function AgentDashboard() {
     const [conversations, setConversations] = useState([]);
     const [isConversationsLoading, setIsConversationsLoading] = useState(true);
     const [isUpdatingAvailability, setIsUpdatingAvailability] = useState(false);
+    const [openTickets, setOpenTickets] = useState(0);
+    const [resolvedTickets, setResolvedTickets] = useState(0);
+    const [tickets, setTickets] = useState([]);
+    const [isTicketsLoading, setIsTicketsLoading] = useState(true);
 
     const handleAvailabilityChange = async (availability) => {
         try {
@@ -80,11 +85,22 @@ export default function AgentDashboard() {
                     setConversations(conversationsData.conversations || []);
                 }
 
+                const ticketsResponse = await fetch("/api/agent/tickets");
+
+                if (ticketsResponse.ok) {
+                    const ticketsData = await ticketsResponse.json();
+                    setTickets(ticketsData.tickets);
+                }
+
+                setIsTicketsLoading(false);
+
                 const statsResponse = await fetch("/api/agent/dashboard");
 
                 if (statsResponse.ok) {
                     const statsData = await statsResponse.json();
                     setAssignedConversations(statsData.assignedConversations);
+                    setOpenTickets(statsData.openTickets);
+                    setResolvedTickets(statsData.resolvedTickets);
                 }
 
             } catch (error) {
@@ -171,8 +187,8 @@ export default function AgentDashboard() {
             <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
                 {[
                     { title: "Assigned Conversations", value: assignedConversations.toString() },
-                    { title: "Open Tickets", value: "0" },
-                    { title: "Resolved Tickets", value: "0" },
+                    { title: "Open Tickets", value: openTickets.toString() },
+                    { title: "Resolved Tickets", value: resolvedTickets.toString() },
                     { title: "Today's Activities", value: "0" },
                 ].map((item) => (
                     <div
@@ -261,6 +277,68 @@ export default function AgentDashboard() {
                         No recent activities yet.
                     </p>
                 </div>
+            </div>
+            {/* My Assigned Tickets */}
+            <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div className="mb-6">
+                    <h2 className="text-xl font-semibold text-gray-900">
+                        My Assigned Tickets
+                    </h2>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Tickets assigned to you by the admin.
+                    </p>
+                </div>
+
+                {isTicketsLoading ? (
+                    <p className="text-sm text-gray-500">Loading tickets...</p>
+                ) : tickets.length === 0 ? (
+                    <p className="text-sm text-gray-500">
+                        No tickets have been assigned to you yet.
+                    </p>
+                ) : (
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left">
+                            <thead>
+                                <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
+                                    <th className="px-4 py-3">Subject</th>
+                                    <th className="px-4 py-3">Customer</th>
+                                    <th className="px-4 py-3">Status</th>
+                                    <th className="px-4 py-3">Created</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                {tickets.map((ticket) => (
+                                    <tr
+                                        key={ticket._id}
+                                        className="border-b border-gray-100 text-sm"
+                                    >
+                                        <td className="px-4 py-4">
+                                            <button
+                                                onClick={() => router.push(`/agent/tickets/${ticket._id}`)}
+                                                className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                                            >
+                                                {ticket.subject}
+                                            </button>
+                                        </td>
+
+                                        <td className="px-4 py-4 text-gray-600">
+                                            {ticket.customer?.fullName || "Unknown"}
+                                        </td>
+
+                                        <td className="px-4 py-4">
+                                            {ticket.status}
+                                        </td>
+
+                                        <td className="px-4 py-4 text-gray-600">
+                                            {new Date(ticket.createdAt).toLocaleDateString()}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </div>
         </div>
     );
