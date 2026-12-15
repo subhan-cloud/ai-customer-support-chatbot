@@ -27,6 +27,10 @@ export async function GET() {
             status: "open",
         });
 
+        const totalAssignedTickets = await Ticket.countDocuments({
+            assignedAgent: agent.agentId,
+        });
+
         const resolvedTickets = await Ticket.countDocuments({
             assignedAgent: agent.agentId,
             status: "resolved",
@@ -34,6 +38,7 @@ export async function GET() {
 
         return NextResponse.json({
             assignedConversations,
+            totalAssignedTickets,
             openTickets,
             resolvedTickets,
         });

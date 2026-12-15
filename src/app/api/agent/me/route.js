@@ -7,18 +7,18 @@ export async function GET() {
   const agent = await verifyAgent();
 
   if (!agent) {
-  return NextResponse.json(
-    { message: "Unauthorized. Agent access required." },
-    { status: 401 }
-  );
-}
+    return NextResponse.json(
+      { message: "Unauthorized. Agent access required." },
+      { status: 401 }
+    );
+  }
 
   await connectDB();
 
-const agentDetails = await Admin.findOne({
-  _id: agent.agentId,
-  role: "agent",
-}).select("fullName email role availability");
+  const agentDetails = await Admin.findOne({
+    _id: agent.agentId,
+    role: "agent",
+  }).select("fullName email role availability");
 
   return NextResponse.json({
     authenticated: true,
@@ -27,7 +27,7 @@ const agentDetails = await Admin.findOne({
     email: agentDetails.email,
     role: agentDetails.role,
     availability: agentDetails.availability,
-});
+  });
 }
 
 export async function PATCH(request) {

@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
+import {
+    LayoutDashboard,
+    MessagesSquare,
+    Ticket,
+    ChartNoAxesColumnIncreasing,
+    UserRound,
+    LogOut,
+} from "lucide-react";
 
 export default function AgentDashboard() {
     const router = useRouter();
@@ -17,6 +24,8 @@ export default function AgentDashboard() {
     const [resolvedTickets, setResolvedTickets] = useState(0);
     const [tickets, setTickets] = useState([]);
     const [isTicketsLoading, setIsTicketsLoading] = useState(true);
+    const [activeSection, setActiveSection] = useState("Overview");
+    const [totalAssignedTickets, setTotalAssignedTickets] = useState(0);
 
     const handleAvailabilityChange = async (availability) => {
         try {
@@ -65,6 +74,11 @@ export default function AgentDashboard() {
         }
     };
 
+    const resolutionRate =
+        totalAssignedTickets > 0
+            ? Math.round((resolvedTickets / totalAssignedTickets) * 100)
+            : 0;
+
     useEffect(() => {
         const checkAgent = async () => {
             try {
@@ -100,6 +114,7 @@ export default function AgentDashboard() {
                     const statsData = await statsResponse.json();
                     setAssignedConversations(statsData.assignedConversations);
                     setOpenTickets(statsData.openTickets);
+                    setTotalAssignedTickets(statsData.totalAssignedTickets);
                     setResolvedTickets(statsData.resolvedTickets);
                 }
 
@@ -123,223 +138,487 @@ export default function AgentDashboard() {
     }
 
     return (
-        <div className="min-h-screen bg-gray-50 p-8">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">
-                        Agent Dashboard
-                    </h1>
+        <div className="flex min-h-screen bg-gray-100">
 
-                    <p className="mt-2 text-gray-600">
-                        Welcome to your support workspace.
+            {/* Sidebar */}
+            <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-slate-900 text-white">
+
+                {/* Brand */}
+                <div className="border-b border-slate-700 px-6 py-6">
+                    <h1 className="text-xl font-bold tracking-wide">
+                        SupportDesk
+                    </h1>
+                    <p className="mt-1 text-xs text-slate-400">
+                        Agent Workspace
                     </p>
                 </div>
 
-                <button
-                    onClick={handleLogout}
-                    className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
-                >
-                    Logout
-                </button>
-            </div>
-            {agent && (
-                <div className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-                    <h2 className="text-sm font-semibold text-gray-500">
-                        Logged-in Agent
-                    </h2>
+                {/* Navigation */}
+                <nav className="flex-1 space-y-2 px-4 py-6">
 
-                    <p className="mt-2 font-medium text-gray-900">
-                        {agent.fullName}
+                    {[
+                        { name: "Overview", icon: LayoutDashboard },
+                        { name: "My Conversations", icon: MessagesSquare },
+                        { name: "My Tickets", icon: Ticket },
+                        { name: "Performance", icon: ChartNoAxesColumnIncreasing },
+                        { name: "My Profile", icon: UserRound },
+                    ].map((item) => {
+                        const Icon = item.icon;
+
+                        return (
+                            <button
+                                key={item.name}
+                                onClick={() => setActiveSection(item.name)}
+                                className={`flex w-full items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${activeSection === item.name
+                                    ? "bg-blue-600 text-white"
+                                    : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                                    }`}
+                            >
+                                <Icon size={19} />
+                                {item.name}
+                            </button>
+                        );
+                    })}
+
+                </nav>
+
+                {/* Agent Information */}
+                <div className="border-t border-slate-700 p-5">
+                    <p className="text-sm font-semibold">
+                        {agent?.fullName || "Agent"}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
+                        {agent?.availability || "offline"}
                     </p>
 
-                    <p className="mt-1 text-sm text-gray-600">
-                        {agent.email}
-                    </p>
+                    <button
+                        onClick={handleLogout}
+                        className="mt-4 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-red-400 hover:bg-slate-800"
+                    >
+                        <LogOut size={18} />
+                        Logout
+                    </button>
+                </div>
 
-                    <p className="mt-1 text-sm text-gray-600">
-                        Role: {agent.role}
-                    </p>
-                    <div className="mt-4">
-                        <label className="mb-2 block text-sm font-medium text-gray-700">
-                            My Availability
-                        </label>
+            </aside>
 
-                        <select
-                            value={agent.availability || "offline"}
-                            onChange={(e) => handleAvailabilityChange(e.target.value)}
-                            disabled={isUpdatingAvailability}
-                            className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-                        >
-                            <option value="available">Available</option>
-                            <option value="busy">Busy</option>
-                            <option value="offline">Offline</option>
-                        </select>
+            {/* Main Dashboard Content */}
+            <main className="min-w-0 flex-1 p-8">
+                {activeSection === "Overview" && (
+                    <>
 
-                        {isUpdatingAvailability && (
-                            <p className="mt-2 text-xs text-gray-500">
-                                Updating availability...
+                        <div className="mb-8 flex items-center justify-between">
+                            <div>
+                                <h1 className="text-2xl font-bold text-gray-900">
+                                    Welcome back, {agent?.fullName || "Agent"}
+                                </h1>
+
+                                <p className="mt-2 text-sm text-gray-500">
+                                    Here's an overview of your support workspace.
+                                </p>
+                            </div>
+                        </div>npm
+                        {agent && (
+                            <div className="mt-6 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
+                                <h2 className="text-sm font-semibold text-gray-500">
+                                    Logged-in Agent
+                                </h2>
+
+                                <p className="mt-2 font-medium text-gray-900">
+                                    {agent.fullName}
+                                </p>
+
+                                <p className="mt-1 text-sm text-gray-600">
+                                    {agent.email}
+                                </p>
+
+                                <p className="mt-1 text-sm text-gray-600">
+                                    Role: {agent.role}
+                                </p>
+                                <div className="mt-4">
+                                    <label className="mb-2 block text-sm font-medium text-gray-700">
+                                        My Availability
+                                    </label>
+
+                                    <select
+                                        value={agent.availability || "offline"}
+                                        onChange={(e) => handleAvailabilityChange(e.target.value)}
+                                        disabled={isUpdatingAvailability}
+                                        className="rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
+                                    >
+                                        <option value="available">Available</option>
+                                        <option value="busy">Busy</option>
+                                        <option value="offline">Offline</option>
+                                    </select>
+
+                                    {isUpdatingAvailability && (
+                                        <p className="mt-2 text-xs text-gray-500">
+                                            Updating availability...
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                            {[
+                                {
+                                    title: "Assigned Conversations",
+                                    value: assignedConversations,
+                                    icon: MessagesSquare,
+                                    color: "bg-blue-50 text-blue-600",
+                                    description: "Conversations assigned to you",
+                                },
+                                {
+                                    title: "Open Tickets",
+                                    value: openTickets,
+                                    icon: Ticket,
+                                    color: "bg-amber-50 text-amber-600",
+                                    description: "Tickets awaiting resolution",
+                                },
+                                {
+                                    title: "Resolved Tickets",
+                                    value: resolvedTickets,
+                                    icon: ChartNoAxesColumnIncreasing,
+                                    color: "bg-green-50 text-green-600",
+                                    description: "Successfully resolved tickets",
+                                },
+                                {
+                                    title: "Today's Activities",
+                                    value: 0,
+                                    icon: LayoutDashboard,
+                                    color: "bg-purple-50 text-purple-600",
+                                    description: "Activities completed today",
+                                },
+                            ].map((item) => {
+                                const Icon = item.icon;
+
+                                return (
+                                    <div
+                                        key={item.title}
+                                        className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <p className="text-sm font-medium text-gray-500">
+                                                {item.title}
+                                            </p>
+
+                                            <div className={`rounded-xl p-3 ${item.color}`}>
+                                                <Icon size={21} />
+                                            </div>
+                                        </div>
+
+                                        <h2 className="mt-5 text-3xl font-bold text-gray-900">
+                                            {item.value}
+                                        </h2>
+
+                                        <p className="mt-2 text-xs text-gray-500">
+                                            {item.description}
+                                        </p>
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                    </>
+                )}
+
+                {(activeSection === "My Conversations" || activeSection === "Overview") && (
+                    <>
+
+                        <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+
+                            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <h2 className="text-xl font-semibold text-gray-900">
+                                        My Assigned Conversations
+                                    </h2>
+                                    <p className="mt-1 text-sm text-gray-500">
+                                        Manage and respond to your assigned customer conversations.
+                                    </p>
+                                </div>
+
+                                <span className="rounded-full bg-blue-50 px-3 py-1 text-sm font-semibold text-blue-700">
+                                    {conversations.length} Conversations
+                                </span>
+                            </div>
+
+                            {isConversationsLoading ? (
+                                <p className="py-8 text-center text-sm text-gray-500">
+                                    Loading conversations...
+                                </p>
+                            ) : conversations.length === 0 ? (
+                                <div className="rounded-xl bg-gray-50 py-10 text-center">
+                                    <MessagesSquare size={32} className="mx-auto text-gray-400" />
+                                    <p className="mt-3 text-sm font-medium text-gray-700">
+                                        No conversations assigned yet
+                                    </p>
+                                    <p className="mt-1 text-xs text-gray-500">
+                                        New assigned conversations will appear here.
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+                                    {conversations.map((conversation) => {
+                                        const latestCustomerMessage = [...conversation.messages]
+                                            .reverse()
+                                            .find((message) => message.role === "user");
+
+                                        return (
+                                            <div
+                                                key={conversation._id}
+                                                className="rounded-xl border border-gray-200 p-5 transition hover:border-blue-300 hover:shadow-md"
+                                            >
+                                                <div className="flex items-start justify-between gap-3">
+                                                    <div>
+                                                        <h3 className="font-semibold text-gray-900">
+                                                            Customer Conversation
+                                                        </h3>
+                                                        <p className="mt-1 text-xs text-gray-500">
+                                                            Session: {conversation.sessionId}
+                                                        </p>
+                                                    </div>
+
+                                                    <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700">
+                                                        Assigned
+                                                    </span>
+                                                </div>
+
+                                                <div className="mt-5 rounded-lg bg-gray-50 p-4">
+                                                    <p className="text-xs font-semibold uppercase text-gray-500">
+                                                        Latest Customer Message
+                                                    </p>
+                                                    <p className="mt-2 text-sm text-gray-700">
+                                                        {latestCustomerMessage?.text || "No customer message yet."}
+                                                    </p>
+                                                </div>
+
+                                                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                                                    <div className="text-xs text-gray-500">
+                                                        <p>
+                                                            Total Messages: {conversation.messages.length}
+                                                        </p>
+                                                        <p className="mt-1">
+                                                            Updated: {new Date(conversation.updatedAt).toLocaleString()}
+                                                        </p>
+                                                    </div>
+
+                                                    <button
+                                                        onClick={() =>
+                                                            router.push(`/agent/conversations/${conversation._id}`)
+                                                        }
+                                                        className="flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
+                                                    >
+                                                        Open Conversation
+                                                        <MessagesSquare size={16} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+
+                    </>
+                )}
+
+                {activeSection === "Overview" && (
+                    <>
+                        <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                            <div className="flex items-center justify-between">
+                                <div>
+                                    <h2 className="text-xl font-semibold text-gray-900">
+                                        Recent Activity
+                                    </h2>
+                                    <p className="mt-1 text-sm text-gray-500">
+                                        Keep track of your latest support activities.
+                                    </p>
+                                </div>
+
+                                <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+                                    <ChartNoAxesColumnIncreasing size={21} />
+                                </div>
+                            </div>
+
+                            <div className="mt-6 rounded-xl bg-gray-50 px-4 py-10 text-center">
+                                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm">
+                                    <MessagesSquare size={22} className="text-gray-400" />
+                                </div>
+
+                                <h3 className="mt-4 text-sm font-semibold text-gray-700">
+                                    No recent activities yet
+                                </h3>
+
+                                <p className="mt-2 text-sm text-gray-500">
+                                    Your ticket replies and conversation activities will appear here.
+                                </p>
+                            </div>
+                        </div>
+                    </>
+                )}
+
+                {(activeSection === "Overview" || activeSection === "Performance") && (
+                    <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <h2 className="text-xl font-semibold text-gray-900">
+                                    Performance Overview
+                                </h2>
+                                <p className="mt-1 text-sm text-gray-500">
+                                    Track your ticket resolution performance.
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl bg-green-50 p-3 text-green-600">
+                                <ChartNoAxesColumnIncreasing size={21} />
+                            </div>
+                        </div>
+
+                        <div className="mt-6">
+                            <div className="flex items-center justify-between">
+                                <p className="text-sm font-medium text-gray-700">
+                                    Ticket Resolution Rate
+                                </p>
+
+                                <p className="text-lg font-bold text-gray-900">
+                                    {resolutionRate}%
+                                </p>
+                            </div>
+
+                            <div className="mt-3 h-3 w-full overflow-hidden rounded-full bg-gray-100">
+                                <div
+                                    className="h-full rounded-full bg-green-500 transition-all duration-500"
+                                    style={{ width: `${resolutionRate}%` }}
+                                />
+                            </div>
+
+                            <p className="mt-3 text-sm text-gray-500">
+                                You have resolved {resolvedTickets} out of {totalAssignedTickets} assigned tickets.
                             </p>
+                        </div>
+                    </div>
+                )}
+
+                {/* My Assigned Tickets */}
+                {(activeSection === "My Tickets" || activeSection === "Overview") && (
+                    <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+                        <div className="mb-6">
+                            <h2 className="text-xl font-semibold text-gray-900">
+                                My Assigned Tickets
+                            </h2>
+                            <p className="mt-1 text-sm text-gray-500">
+                                Tickets assigned to you by the admin.
+                            </p>
+                        </div>
+
+                        {isTicketsLoading ? (
+                            <p className="text-sm text-gray-500">Loading tickets...</p>
+                        ) : tickets.length === 0 ? (
+                            <p className="text-sm text-gray-500">
+                                No tickets have been assigned to you yet.
+                            </p>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left">
+                                    <thead>
+                                        <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
+                                            <th className="px-4 py-3">Subject</th>
+                                            <th className="px-4 py-3">Customer</th>
+                                            <th className="px-4 py-3">Status</th>
+                                            <th className="px-4 py-3">Created</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        {tickets.map((ticket) => (
+                                            <tr
+                                                key={ticket._id}
+                                                className="border-b border-gray-100 text-sm"
+                                            >
+                                                <td className="px-4 py-4">
+                                                    <button
+                                                        onClick={() => router.push(`/agent/tickets/${ticket._id}`)}
+                                                        className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                                                    >
+                                                        {ticket.subject}
+                                                    </button>
+                                                </td>
+
+                                                <td className="px-4 py-4 text-gray-600">
+                                                    {ticket.customer?.fullName || "Unknown"}
+                                                </td>
+
+                                                <td className="px-4 py-4">
+                                                    <span
+                                                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold capitalize ${ticket.status === "open"
+                                                            ? "bg-blue-50 text-blue-700"
+                                                            : ticket.status === "in-progress"
+                                                                ? "bg-amber-50 text-amber-700"
+                                                                : ticket.status === "resolved"
+                                                                    ? "bg-green-50 text-green-700"
+                                                                    : "bg-gray-100 text-gray-600"
+                                                            }`}
+                                                    >
+                                                        {ticket.status.replace("-", " ")}
+                                                    </span>
+                                                </td>
+
+                                                <td className="px-4 py-4 text-gray-600">
+                                                    {new Date(ticket.createdAt).toLocaleDateString()}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
                         )}
                     </div>
-                </div>
-            )}
+                )}
 
-            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {[
-                    { title: "Assigned Conversations", value: assignedConversations.toString() },
-                    { title: "Open Tickets", value: openTickets.toString() },
-                    { title: "Resolved Tickets", value: resolvedTickets.toString() },
-                    { title: "Today's Activities", value: "0" },
-                ].map((item) => (
-                    <div
-                        key={item.title}
-                        className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
-                    >
-                        <p className="text-sm font-medium text-gray-500">
-                            {item.title}
-                        </p>
+                {activeSection === "My Profile" && (
+                    <div className="mt-8 max-w-3xl rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
+                        <div className="border-b border-gray-100 pb-6">
+                            <h2 className="text-xl font-semibold text-gray-900">
+                                My Profile
+                            </h2>
+                            <p className="mt-1 text-sm text-gray-500">
+                                View your account information and current status.
+                            </p>
+                        </div>
 
-                        <h2 className="mt-3 text-3xl font-bold text-gray-900">
-                            {item.value}
-                        </h2>
-                    </div>
-                ))}
-            </div>
+                        <div className="mt-6 space-y-6">
+                            <div>
+                                <p className="text-sm text-gray-500">Full Name</p>
+                                <p className="mt-1 font-semibold text-gray-900">
+                                    {agent?.fullName || "Not available"}
+                                </p>
+                            </div>
 
-            <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-semibold text-gray-900">
-                    My Assigned Conversations
-                </h2>
+                            <div>
+                                <p className="text-sm text-gray-500">Email Address</p>
+                                <p className="mt-1 font-semibold text-gray-900">
+                                    {agent?.email || "Not available"}
+                                </p>
+                            </div>
 
-                {isConversationsLoading ? (
-                    <p className="mt-6 text-sm text-gray-500">
-                        Loading conversations...
-                    </p>
-                ) : conversations.length === 0 ? (
-                    <p className="mt-6 text-center text-sm text-gray-500">
-                        No conversations assigned to you yet.
-                    </p>
-                ) : (
-                    <div className="mt-6 space-y-4">
-                        {conversations.map((conversation) => {
-                            const latestCustomerMessage = [...conversation.messages]
-                                .reverse()
-                                .find((message) => message.role === "user");
+                            <div>
+                                <p className="text-sm text-gray-500">Account Role</p>
+                                <p className="mt-1 font-semibold capitalize text-gray-900">
+                                    {agent?.role || "Agent"}
+                                </p>
+                            </div>
 
-                            return (
-                                <div
-                                    key={conversation._id}
-                                    className="rounded-lg border border-gray-200 p-4"
-                                >
-                                    <h3 className="font-semibold text-gray-900">
-                                        Customer Conversation
-                                    </h3>
-
-                                    <p className="mt-2 text-sm text-gray-500">
-                                        Session ID: {conversation.sessionId}
-                                    </p>
-
-                                    <p className="mt-2 text-sm text-gray-700">
-                                        Latest Customer Message:{" "}
-                                        {latestCustomerMessage?.text || "No customer message yet."}
-                                    </p>
-
-                                    <p className="mt-2 text-xs text-gray-500">
-                                        Total Messages: {conversation.messages.length}
-                                    </p>
-
-                                    <p className="mt-1 text-xs text-gray-500">
-                                        Last Updated:{" "}
-                                        {new Date(conversation.updatedAt).toLocaleString()}
-                                    </p>
-                                    <button
-                                        onClick={() =>
-                                            router.push(`/agent/conversations/${conversation._id}`)
-                                        }
-                                        className="mt-4 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-                                    >
-                                        Open Conversation
-                                    </button>
-                                </div>
-                            );
-                        })}
+                            <div>
+                                <p className="text-sm text-gray-500">Availability</p>
+                                <p className="mt-1 font-semibold capitalize text-gray-900">
+                                    {agent?.availability || "Offline"}
+                                </p>
+                            </div>
+                        </div>
                     </div>
                 )}
-            </div>
-
-            <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                <h2 className="text-lg font-semibold text-gray-900">
-                    Recent Activity
-                </h2>
-
-                <div className="mt-6 py-8 text-center">
-                    <p className="text-sm text-gray-500">
-                        No recent activities yet.
-                    </p>
-                </div>
-            </div>
-            {/* My Assigned Tickets */}
-            <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                <div className="mb-6">
-                    <h2 className="text-xl font-semibold text-gray-900">
-                        My Assigned Tickets
-                    </h2>
-                    <p className="mt-1 text-sm text-gray-500">
-                        Tickets assigned to you by the admin.
-                    </p>
-                </div>
-
-                {isTicketsLoading ? (
-                    <p className="text-sm text-gray-500">Loading tickets...</p>
-                ) : tickets.length === 0 ? (
-                    <p className="text-sm text-gray-500">
-                        No tickets have been assigned to you yet.
-                    </p>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left">
-                            <thead>
-                                <tr className="border-b border-gray-200 text-xs uppercase text-gray-500">
-                                    <th className="px-4 py-3">Subject</th>
-                                    <th className="px-4 py-3">Customer</th>
-                                    <th className="px-4 py-3">Status</th>
-                                    <th className="px-4 py-3">Created</th>
-                                </tr>
-                            </thead>
-
-                            <tbody>
-                                {tickets.map((ticket) => (
-                                    <tr
-                                        key={ticket._id}
-                                        className="border-b border-gray-100 text-sm"
-                                    >
-                                        <td className="px-4 py-4">
-                                            <button
-                                                onClick={() => router.push(`/agent/tickets/${ticket._id}`)}
-                                                className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
-                                            >
-                                                {ticket.subject}
-                                            </button>
-                                        </td>
-
-                                        <td className="px-4 py-4 text-gray-600">
-                                            {ticket.customer?.fullName || "Unknown"}
-                                        </td>
-
-                                        <td className="px-4 py-4">
-                                            {ticket.status}
-                                        </td>
-
-                                        <td className="px-4 py-4 text-gray-600">
-                                            {new Date(ticket.createdAt).toLocaleDateString()}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </div>
+            </main>
         </div>
     );
 }
