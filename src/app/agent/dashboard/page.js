@@ -142,7 +142,6 @@ export default function AgentDashboard() {
                 setIsConversationsLoading(false);
             }
         };
-
         checkAgent();
     }, [router]);
 
