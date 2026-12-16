@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Ticket from "@/models/Ticket";
 import { verifyAgent } from "@/lib/agentAuth";
+import AgentActivity from "@/models/AgentActivity";
 
 export async function GET(request, { params }) {
     try {
@@ -67,14 +68,10 @@ export async function PATCH(request, { params }) {
 
         await connectDB();
 
-        const ticket = await Ticket.findOneAndUpdate(
-            {
-                _id: id,
-                assignedAgent: agent.agentId,
-            },
-            { status },
-            { new: true, runValidators: true }
-        ).populate("customer", "fullName email");
+        const ticket = await Ticket.findOne({
+            _id: id,
+            assignedAgent: agent.agentId,
+        });
 
         if (!ticket) {
             return NextResponse.json(
@@ -82,6 +79,23 @@ export async function PATCH(request, { params }) {
                 { status: 404 }
             );
         }
+
+        const previousStatus = ticket.status;
+
+        ticket.status = status;
+        await ticket.save();
+
+        if (status === "resolved" && previousStatus !== "resolved") {
+            await AgentActivity.create({
+                agent: agent.agentId,
+                type: "ticket_resolved",
+                description: `Resolved ticket: ${ticket.subject}`,
+                relatedId: ticket._id,
+                relatedType: "Ticket",
+            });
+        }
+
+        await ticket.populate("customer", "fullName email");
 
         return NextResponse.json({
             message: "Ticket status updated successfully.",

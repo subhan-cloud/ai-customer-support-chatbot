@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Ticket from "@/models/Ticket";
 import { verifyAgent } from "@/lib/agentAuth";
+import Customer from "@/models/Customer";
 
 export async function GET() {
     try {

@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import connectDB from "@/lib/mongodb";
 import Conversation from "@/models/Conversation";
 import { verifyAgent } from "@/lib/agentAuth";
+import AgentActivity from "@/models/AgentActivity";
 
 export async function GET(request, { params }) {
     try {
@@ -94,11 +95,11 @@ export async function POST(request, { params }) {
         }
 
         if (conversation.handoffStatus === "completed") {
-    return NextResponse.json(
-        { message: "This support conversation has already been completed." },
-        { status: 400 }
-    );
-}
+            return NextResponse.json(
+                { message: "This support conversation has already been completed." },
+                { status: 400 }
+            );
+        }
 
         const newMessage = {
             role: "agent",
@@ -109,6 +110,14 @@ export async function POST(request, { params }) {
         conversation.messages.push(newMessage);
 
         await conversation.save();
+
+        await AgentActivity.create({
+            agent: agent.agentId,
+            type: "conversation_reply",
+            description: "Replied to a customer conversation",
+            relatedId: conversation._id,
+            relatedType: "Conversation",
+        });
 
         return NextResponse.json({
             message: "Message sent successfully.",
@@ -162,6 +171,14 @@ export async function PATCH(request, { params }) {
         conversation.handoffStatus = "completed";
 
         await conversation.save();
+
+        await AgentActivity.create({
+            agent: agent.agentId,
+            type: "conversation_completed",
+            description: "Completed a customer support conversation",
+            relatedId: conversation._id,
+            relatedType: "Conversation",
+        });
 
         return NextResponse.json({
             message: "Human support completed successfully.",

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import connectDB from "@/lib/mongodb";
 import Ticket from "@/models/Ticket";
 import { verifyAgent } from "@/lib/agentAuth";
+import AgentActivity from "@/models/AgentActivity";
 
 export async function POST(request, { params }) {
     try {
@@ -56,6 +57,13 @@ export async function POST(request, { params }) {
         });
 
         await ticket.save();
+        await AgentActivity.create({
+            agent: agent.agentId,
+            type: "ticket_reply",
+            description: `Replied to ticket: ${ticket.subject}`,
+            relatedId: ticket._id,
+            relatedType: "Ticket",
+        });
 
         return NextResponse.json({
             message: "Reply sent successfully.",

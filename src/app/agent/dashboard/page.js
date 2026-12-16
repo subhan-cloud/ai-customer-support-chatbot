@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import {
     LayoutDashboard,
     MessagesSquare,
+    MessageSquare,
+    CheckCircle,
     Ticket,
     ChartNoAxesColumnIncreasing,
     UserRound,
@@ -26,6 +28,12 @@ export default function AgentDashboard() {
     const [isTicketsLoading, setIsTicketsLoading] = useState(true);
     const [activeSection, setActiveSection] = useState("Overview");
     const [totalAssignedTickets, setTotalAssignedTickets] = useState(0);
+    const [activities, setActivities] = useState([]);
+    const [isActivitiesLoading, setIsActivitiesLoading] = useState(true);
+    const [totalTicketReplies, setTotalTicketReplies] = useState(0);
+    const [totalConversationReplies, setTotalConversationReplies] = useState(0);
+    const [completedConversations, setCompletedConversations] = useState(0);
+    const [resolutionRate, setResolutionRate] = useState(0);
 
     const handleAvailabilityChange = async (availability) => {
         try {
@@ -74,11 +82,6 @@ export default function AgentDashboard() {
         }
     };
 
-    const resolutionRate =
-        totalAssignedTickets > 0
-            ? Math.round((resolvedTickets / totalAssignedTickets) * 100)
-            : 0;
-
     useEffect(() => {
         const checkAgent = async () => {
             try {
@@ -91,6 +94,15 @@ export default function AgentDashboard() {
                 }
 
                 setAgent(data);
+
+                const activitiesResponse = await fetch("/api/agent/activities");
+
+                if (activitiesResponse.ok) {
+                    const activitiesData = await activitiesResponse.json();
+                    setActivities(activitiesData.activities || []);
+                }
+
+                setIsActivitiesLoading(false);
 
                 const conversationsResponse = await fetch("/api/agent/conversations");
                 const conversationsData = await conversationsResponse.json();
@@ -116,10 +128,15 @@ export default function AgentDashboard() {
                     setOpenTickets(statsData.openTickets);
                     setTotalAssignedTickets(statsData.totalAssignedTickets);
                     setResolvedTickets(statsData.resolvedTickets);
+
+                    setTotalTicketReplies(statsData.totalTicketReplies);
+                    setTotalConversationReplies(statsData.totalConversationReplies);
+                    setCompletedConversations(statsData.completedConversations);
+                    setResolutionRate(statsData.resolutionRate);
                 }
 
             } catch (error) {
-                router.replace("/agent/login");
+                console.error("Agent dashboard loading error:", error);
             } finally {
                 setIsLoading(false);
                 setIsConversationsLoading(false);
@@ -441,18 +458,52 @@ export default function AgentDashboard() {
                                 </div>
                             </div>
 
-                            <div className="mt-6 rounded-xl bg-gray-50 px-4 py-10 text-center">
-                                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white shadow-sm">
-                                    <MessagesSquare size={22} className="text-gray-400" />
-                                </div>
+                            <div className="mt-6 space-y-4">
+                                {isActivitiesLoading ? (
+                                    <p className="text-sm text-gray-500">
+                                        Loading activities...
+                                    </p>
+                                ) : activities.length === 0 ? (
+                                    <p className="rounded-xl bg-gray-50 px-4 py-10 text-center text-sm text-gray-500">
+                                        No recent activities yet.
+                                    </p>
+                                ) : (
+                                    activities.map((activity) => (
+                                        <div
+                                            key={activity._id}
+                                            className="flex items-start gap-4 rounded-xl bg-gray-50 p-4"
+                                        >
+                                            <div
+                                                className={`rounded-lg p-3 ${activity.type === "ticket_reply"
+                                                    ? "bg-blue-50 text-blue-600"
+                                                    : activity.type === "conversation_reply"
+                                                        ? "bg-purple-50 text-purple-600"
+                                                        : activity.type === "ticket_resolved"
+                                                            ? "bg-green-50 text-green-600"
+                                                            : "bg-gray-100 text-gray-600"
+                                                    }`}
+                                            >
+                                                {activity.type === "ticket_reply" ? (
+                                                    <MessageSquare size={20} />
+                                                ) : activity.type === "conversation_reply" ? (
+                                                    <MessagesSquare size={20} />
+                                                ) : (
+                                                    <CheckCircle size={20} />
+                                                )}
+                                            </div>
 
-                                <h3 className="mt-4 text-sm font-semibold text-gray-700">
-                                    No recent activities yet
-                                </h3>
+                                            <div className="flex-1">
+                                                <p className="text-sm font-semibold text-gray-900">
+                                                    {activity.description}
+                                                </p>
 
-                                <p className="mt-2 text-sm text-gray-500">
-                                    Your ticket replies and conversation activities will appear here.
-                                </p>
+                                                <p className="mt-1 text-xs text-gray-500">
+                                                    {new Date(activity.createdAt).toLocaleString()}
+                                                </p>
+                                            </div>
+                                        </div>
+                                    ))
+                                )}
                             </div>
                         </div>
                     </>
@@ -460,7 +511,7 @@ export default function AgentDashboard() {
 
                 {(activeSection === "Overview" || activeSection === "Performance") && (
                     <div className="mt-8 rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                                 <h2 className="text-xl font-semibold text-gray-900">
                                     Performance Overview
@@ -476,7 +527,7 @@ export default function AgentDashboard() {
                         </div>
 
                         <div className="mt-6">
-                            <div className="flex items-center justify-between">
+                            <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
                                 <p className="text-sm font-medium text-gray-700">
                                     Ticket Resolution Rate
                                 </p>
@@ -496,6 +547,46 @@ export default function AgentDashboard() {
                             <p className="mt-3 text-sm text-gray-500">
                                 You have resolved {resolvedTickets} out of {totalAssignedTickets} assigned tickets.
                             </p>
+                        </div>
+
+                        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+                            <div className="rounded-xl bg-blue-50 p-5">
+                                <p className="text-sm font-medium text-blue-700">
+                                    Ticket Replies
+                                </p>
+                                <p className="mt-2 text-2xl font-bold text-blue-900">
+                                    {totalTicketReplies}
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl bg-purple-50 p-5">
+                                <p className="text-sm font-medium text-purple-700">
+                                    Conversation Replies
+                                </p>
+                                <p className="mt-2 text-2xl font-bold text-purple-900">
+                                    {totalConversationReplies}
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl bg-green-50 p-5">
+                                <p className="text-sm font-medium text-green-700">
+                                    Resolved Tickets
+                                </p>
+                                <p className="mt-2 text-2xl font-bold text-green-900">
+                                    {resolvedTickets}
+                                </p>
+                            </div>
+
+                            <div className="rounded-xl bg-gray-100 p-5">
+                                <p className="text-sm font-medium text-gray-700">
+                                    Completed Conversations
+                                </p>
+                                <p className="mt-2 text-2xl font-bold text-gray-900">
+                                    {completedConversations}
+                                </p>
+                            </div>
+
                         </div>
                     </div>
                 )}
