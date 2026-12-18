@@ -245,16 +245,16 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <div className="mt-10 mb-6">
-    <h2 className="text-2xl font-bold text-gray-900">
-        Visual Analytics
-    </h2>
+                    <h2 className="text-2xl font-bold text-gray-900">
+                        Visual Analytics
+                    </h2>
 
-    <p className="mt-1 text-sm text-gray-500">
-        Visual insights into platform activity and performance.
-    </p>
-</div>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Visual insights into platform activity and performance.
+                    </p>
+                </div>
 
-<div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
                         <h2 className="text-xl font-bold text-gray-900">
                             Ticket Status Distribution

@@ -20,8 +20,9 @@ export async function GET() {
         await connectDB();
 
         const conversations = await Conversation.find()
-            .select("sessionId messages assignedAgent handoffStatus createdAt updatedAt")
-            .sort({ updatedAt: -1 });
+    .select("sessionId messages assignedAgent handoffStatus createdAt updatedAt")
+    .populate("assignedAgent", "fullName email")
+    .sort({ updatedAt: -1 });
 
         return NextResponse.json({
             conversations,
@@ -85,15 +86,15 @@ export async function PATCH(request) {
 
         const conversation = await Conversation.findById(conversationId);
 
-if (conversation) {
-    conversation.assignedAgent = assignedAgent;
+        if (conversation) {
+            conversation.assignedAgent = assignedAgent;
 
-    if (conversation.handoffStatus === "requested" && assignedAgent) {
-        conversation.handoffStatus = "assigned";
-    }
+            if (conversation.handoffStatus === "requested" && assignedAgent) {
+                conversation.handoffStatus = "assigned";
+            }
 
-    await conversation.save();
-}
+            await conversation.save();
+        }
 
         if (!conversation) {
             return NextResponse.json(
