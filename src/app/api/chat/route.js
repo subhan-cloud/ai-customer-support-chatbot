@@ -4,6 +4,9 @@ import Conversation from "@/models/Conversation";
 import { retrieveRelevantChunks } from "@/lib/rag";
 import { jwtVerify } from "jose";
 
+import Ticket from "@/models/Ticket";
+import Customer from "@/models/Customer";
+
 // Initialize Gemini
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
@@ -53,6 +56,45 @@ async function verifyConversationAccess(request, sessionId, conversation) {
   }
 }
 
+async function verifyCustomer(request) {
+  const token = request.cookies.get("customerToken")?.value;
+
+  if (!token) {
+    return {
+      error: "Please log in to create a support ticket.",
+    };
+  }
+
+  try {
+    const secret = new TextEncoder().encode(
+      process.env.JWT_SECRET
+    );
+
+    const { payload } = await jwtVerify(token, secret);
+
+    if (payload.role !== "customer" || !payload.customerId) {
+      return {
+        error: "Invalid customer session.",
+      };
+    }
+
+    const customer = await Customer.findById(payload.customerId);
+
+    if (!customer || customer.status === "suspended") {
+      return {
+        error: "Your account cannot create support tickets.",
+      };
+    }
+
+    return { customer };
+
+  } catch (error) {
+    return {
+      error: "Your session is invalid or expired. Please log in again.",
+    };
+  }
+}
+
 // Your existing POST function
 export async function POST(request) {
   try {
@@ -91,6 +133,83 @@ if (!latestUserMessage) {
 
 const userQuestion = latestUserMessage.parts[0].text;
 
+// Handle pending ticket confirmation
+if (existingConversation?.pendingTicket?.subject) {
+  const answer = userQuestion.trim().toLowerCase();
+
+  const isConfirmed = /^(yes|yes please|sure|confirm|create it|go ahead|please do)[.! ]*$/.test(answer);
+
+  const isDeclined = /^(no|no thanks|not now|don't create|do not create|cancel)[.! ]*$/.test(answer);
+
+  if (isConfirmed) {
+    const { customer, error } = await verifyCustomer(request);
+
+    if (error) {
+      return Response.json({
+        reply: `${error} Your ticket request is saved. Please log in and confirm again.`,
+      });
+    }
+
+    const pendingTicket = existingConversation.pendingTicket;
+
+    const ticket = await Ticket.create({
+      customer: customer._id,
+      subject: pendingTicket.subject,
+      description: pendingTicket.description,
+    });
+
+    existingConversation.pendingTicket = {
+      subject: null,
+      description: null,
+      createdAt: null,
+    };
+
+    existingConversation.messages.push(
+      {
+        role: "user",
+        text: userQuestion,
+      },
+      {
+        role: "model",
+        text: `Your support ticket has been created successfully! Your ticket ID is ${ticket._id}.`,
+      }
+    );
+
+    await existingConversation.save();
+
+    return Response.json({
+      reply: `Your support ticket has been created successfully! Your ticket ID is ${ticket._id}.`,
+      ticketCreated: true,
+      ticketId: ticket._id,
+    });
+  }
+
+  if (isDeclined) {
+    existingConversation.pendingTicket = {
+      subject: null,
+      description: null,
+      createdAt: null,
+    };
+
+    existingConversation.messages.push(
+      {
+        role: "user",
+        text: userQuestion,
+      },
+      {
+        role: "model",
+        text: "No problem! I won't create a support ticket. How else can I help you?",
+      }
+    );
+
+    await existingConversation.save();
+
+    return Response.json({
+      reply: "No problem! I won't create a support ticket. How else can I help you?",
+    });
+  }
+}
+
 // Stop AI responses when human support is active
 if (
   existingConversation &&
@@ -124,17 +243,27 @@ const context = relevantChunks
   contents: history,
   config: {
     systemInstruction: `
-      You are an AI customer support assistant.
+  You are an AI customer support assistant.
 
-      Use the following document context when answering customer questions:
+  Use the following document context when answering customer questions:
 
-      ${context}
+  ${context}
 
-      If the answer is available in the context, use that information.
-      If the context does not contain the answer, clearly tell the customer
-      that the available documents do not provide this information.
-      Never invent company policies or information.
-    `,
+  If the answer is available in the context, use that information.
+  If the context does not contain the answer, clearly tell the customer
+  that the available documents do not provide this information.
+  Never invent company policies or information.
+
+  TICKET CREATION:
+  If the customer describes a problem that requires support,
+  troubleshooting, investigation, or follow-up, politely ask whether
+  they would like to create a support ticket.
+
+  Do not ask to create a ticket for ordinary greetings or general questions.
+
+  If the customer agrees, the system will handle ticket creation.
+  Never claim that a ticket has been created unless the system confirms it.
+`,
   },
 });
 

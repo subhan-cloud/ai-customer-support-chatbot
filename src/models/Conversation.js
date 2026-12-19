@@ -30,6 +30,21 @@ const conversationSchema = new mongoose.Schema(
       default: null,
     },
 
+    pendingTicket: {
+  subject: {
+    type: String,
+    default: null,
+  },
+  description: {
+    type: String,
+    default: null,
+  },
+  createdAt: {
+    type: Date,
+    default: null,
+  },
+},
+
     messages: [
       {
         role: {

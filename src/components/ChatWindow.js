@@ -116,8 +116,18 @@ function ChatWindow() {
                 : "AI Assistant",
         }));
 
+        const welcomeMessage = {
+          message: "Hello! How can I help you today?",
+          sender: "AI Assistant",
+        };
+
         if (formattedMessages.length > 0) {
-          setMessages(formattedMessages);
+          setMessages([
+            welcomeMessage,
+            ...formattedMessages,
+          ]);
+        } else {
+          setMessages([welcomeMessage]);
         }
       } catch (error) {
         console.error("Conversation loading error:", error);
@@ -150,6 +160,7 @@ function ChatWindow() {
     if (!sessionId || showUnlockModal) return;
 
     const interval = setInterval(async () => {
+      if (isLoading) return;
       try {
         const response = await fetch(
           `/api/chat?sessionId=${sessionId}`
@@ -169,16 +180,16 @@ function ChatWindow() {
         }
 
         if (
-  data.handoffStatus === "completed" &&
-  !completionNotified.current
-) {
-  setToast({
-    message: "Your human support session has been completed.",
-    type: "success",
-  });
+          data.handoffStatus === "completed" &&
+          !completionNotified.current
+        ) {
+          setToast({
+            message: "Your human support session has been completed.",
+            type: "success",
+          });
 
-  completionNotified.current = true;
-}
+          completionNotified.current = true;
+        }
 
         if (data.handoffStatus !== "assigned") {
           assignmentNotified.current = false;
@@ -195,7 +206,15 @@ function ChatWindow() {
           feedback: item.feedback || null,
         }));
 
-        setMessages(formattedMessages);
+        const welcomeMessage = {
+          message: "Hello! How can I help you today?",
+          sender: "AI Assistant",
+        };
+
+        setMessages([
+          welcomeMessage,
+          ...formattedMessages,
+        ]);
 
       } catch (error) {
         console.error("Message polling error:", error);
@@ -203,7 +222,7 @@ function ChatWindow() {
     }, 3000);
 
     return () => clearInterval(interval);
-  }, [sessionId, showUnlockModal]);
+  }, [sessionId, showUnlockModal, isLoading]);
 
   function handleNewChat() {
     assignmentNotified.current = false;
@@ -527,7 +546,16 @@ function ChatWindow() {
         setIsDeleteModalOpen(true);
       } else {
         setSessionId(unlockSession);
-        setMessages(formattedMessages);
+
+        const welcomeMessage = {
+          message: "Hello! How can I help you today?",
+          sender: "AI Assistant",
+        };
+
+        setMessages([
+          welcomeMessage,
+          ...formattedMessages,
+        ]);
 
         localStorage.setItem("chatSessionId", unlockSession);
       }
@@ -573,7 +601,15 @@ function ChatWindow() {
       feedback: item.feedback || null,
     }));
 
-    setMessages(formattedMessages);
+    const welcomeMessage = {
+      message: "Hello! How can I help you today?",
+      sender: "AI Assistant",
+    };
+
+    setMessages([
+      welcomeMessage,
+      ...formattedMessages,
+    ]);
   }
 
   function handleRenameConversation(sessionId, newTitle) {
