@@ -95,6 +95,48 @@ async function verifyCustomer(request) {
   }
 }
 
+function detectTicketCategory(message) {
+  const text = message.toLowerCase();
+
+  if (/payment|billing|invoice|refund|subscription|charged|price/.test(text)) {
+    return "billing";
+  }
+
+  if (/login|log in|password|account|username|profile|sign in/.test(text)) {
+    return "account";
+  }
+
+  if (/error|bug|crash|broken|not working|technical|server|loading/.test(text)) {
+    return "technical";
+  }
+
+  return "general";
+}
+
+function detectTicketPriority(message) {
+  const text = message.toLowerCase();
+
+  if (
+    /urgent|emergency|critical|completely down|service outage|all users affected/.test(text)
+  ) {
+    return "urgent";
+  }
+
+  if (
+    /serious|major|cannot access|unable to access|not working|failed|failure/.test(text)
+  ) {
+    return "high";
+  }
+
+  if (
+    /question|general inquiry|information|minor/.test(text)
+  ) {
+    return "low";
+  }
+
+  return "medium";
+}
+
 // Your existing POST function
 export async function POST(request) {
   try {
@@ -107,142 +149,145 @@ export async function POST(request) {
     const edit = body.edit || false;
 
     const existingConversation = await Conversation.findOne({
-  sessionId,
-});
+      sessionId,
+    });
 
-const accessError = await verifyConversationAccess(
-  request,
-  sessionId,
-  existingConversation
-);
+    const accessError = await verifyConversationAccess(
+      request,
+      sessionId,
+      existingConversation
+    );
 
-if (accessError) {
-  return accessError;
-}
+    if (accessError) {
+      return accessError;
+    }
 
     const latestUserMessage = [...history]
-  .reverse()
-  .find((item) => item.role === "user");
+      .reverse()
+      .find((item) => item.role === "user");
 
-if (!latestUserMessage) {
-  return Response.json(
-    { error: "User question not found" },
-    { status: 400 }
-  );
-}
+    if (!latestUserMessage) {
+      return Response.json(
+        { error: "User question not found" },
+        { status: 400 }
+      );
+    }
 
-const userQuestion = latestUserMessage.parts[0].text;
+    const userQuestion = latestUserMessage.parts[0].text;
 
-// Handle pending ticket confirmation
-if (existingConversation?.pendingTicket?.subject) {
-  const answer = userQuestion.trim().toLowerCase();
+    // Handle pending ticket confirmation
+    if (existingConversation?.pendingTicket?.subject) {
+      const answer = userQuestion.trim().toLowerCase();
 
-  const isConfirmed = /^(yes|yes please|sure|confirm|create it|go ahead|please do)[.! ]*$/.test(answer);
+      const isConfirmed =
+        /^(yes|yeah|yep|sure|confirm|go ahead|please do|create it|yes please|yes go ahead|yes do it)[.! ]*$/.test(answer);
 
-  const isDeclined = /^(no|no thanks|not now|don't create|do not create|cancel)[.! ]*$/.test(answer);
+      const isDeclined = /^(no|no thanks|not now|don't create|do not create|cancel)[.! ]*$/.test(answer);
 
-  if (isConfirmed) {
-    const { customer, error } = await verifyCustomer(request);
+      if (isConfirmed) {
+        const { customer, error } = await verifyCustomer(request);
 
-    if (error) {
+        if (error) {
+          return Response.json({
+            reply: `${error} Your ticket request is saved. Please log in and confirm again.`,
+          });
+        }
+
+        const pendingTicket = existingConversation.pendingTicket;
+
+        const ticket = await Ticket.create({
+          customer: customer._id,
+          subject: pendingTicket.subject,
+          description: pendingTicket.description,
+          category: pendingTicket.category || "general",
+          priority: pendingTicket.priority || "medium",
+        });
+
+        existingConversation.pendingTicket = {
+          subject: null,
+          description: null,
+          createdAt: null,
+        };
+
+        existingConversation.messages.push(
+          {
+            role: "user",
+            text: userQuestion,
+          },
+          {
+            role: "model",
+            text: `Your support ticket has been created successfully! Your ticket ID is ${ticket._id}.`,
+          }
+        );
+
+        await existingConversation.save();
+
+        return Response.json({
+          reply: `Your support ticket has been created successfully! Your ticket ID is ${ticket._id}.`,
+          ticketCreated: true,
+          ticketId: ticket._id,
+        });
+      }
+
+      if (isDeclined) {
+        existingConversation.pendingTicket = {
+          subject: null,
+          description: null,
+          createdAt: null,
+        };
+
+        existingConversation.messages.push(
+          {
+            role: "user",
+            text: userQuestion,
+          },
+          {
+            role: "model",
+            text: "No problem! I won't create a support ticket. How else can I help you?",
+          }
+        );
+
+        await existingConversation.save();
+
+        return Response.json({
+          reply: "No problem! I won't create a support ticket. How else can I help you?",
+        });
+      }
+    }
+
+    // Stop AI responses when human support is active
+    if (
+      existingConversation &&
+      ["requested", "assigned"].includes(existingConversation.handoffStatus)
+    ) {
+      if (!regenerate && !edit) {
+        existingConversation.messages.push({
+          role: "user",
+          text: userQuestion,
+        });
+
+        await existingConversation.save();
+      }
+
       return Response.json({
-        reply: `${error} Your ticket request is saved. Please log in and confirm again.`,
+        handoffActive: true,
+        message: "Your message has been sent to human support. Please wait for an agent to respond.",
       });
     }
 
-    const pendingTicket = existingConversation.pendingTicket;
+    // Retrieve relevant document chunks
+    const relevantChunks = await retrieveRelevantChunks(userQuestion);
 
-    const ticket = await Ticket.create({
-      customer: customer._id,
-      subject: pendingTicket.subject,
-      description: pendingTicket.description,
-    });
-
-    existingConversation.pendingTicket = {
-      subject: null,
-      description: null,
-      createdAt: null,
-    };
-
-    existingConversation.messages.push(
-      {
-        role: "user",
-        text: userQuestion,
-      },
-      {
-        role: "model",
-        text: `Your support ticket has been created successfully! Your ticket ID is ${ticket._id}.`,
-      }
-    );
-
-    await existingConversation.save();
-
-    return Response.json({
-      reply: `Your support ticket has been created successfully! Your ticket ID is ${ticket._id}.`,
-      ticketCreated: true,
-      ticketId: ticket._id,
-    });
-  }
-
-  if (isDeclined) {
-    existingConversation.pendingTicket = {
-      subject: null,
-      description: null,
-      createdAt: null,
-    };
-
-    existingConversation.messages.push(
-      {
-        role: "user",
-        text: userQuestion,
-      },
-      {
-        role: "model",
-        text: "No problem! I won't create a support ticket. How else can I help you?",
-      }
-    );
-
-    await existingConversation.save();
-
-    return Response.json({
-      reply: "No problem! I won't create a support ticket. How else can I help you?",
-    });
-  }
-}
-
-// Stop AI responses when human support is active
-if (
-  existingConversation &&
-  ["requested", "assigned"].includes(existingConversation.handoffStatus)
-) {
-  if (!regenerate && !edit) {
-    existingConversation.messages.push({
-      role: "user",
-      text: userQuestion,
-    });
-
-    await existingConversation.save();
-  }
-
-  return Response.json({
-    handoffActive: true,
-    message: "Your message has been sent to human support. Please wait for an agent to respond.",
-  });
-}
-
-// Retrieve relevant document chunks
-const relevantChunks = await retrieveRelevantChunks(userQuestion);
-
-// Prepare retrieved chunks as context
-const context = relevantChunks
-  .map((chunk) => chunk.text)
-  .join("\n\n");
+    // Prepare retrieved chunks as context
+    const context = relevantChunks
+      .map((chunk) => chunk.text)
+      .join("\n\n");
 
     const response = await ai.models.generateContent({
-  model: "gemini-3.5-flash-lite",
-  contents: history,
-  config: {
-    systemInstruction: `
+      model: "gemini-3.5-flash-lite",
+      contents: history,
+      config: {
+        systemInstruction: `
   You are an AI customer support assistant.
 
   Use the following document context when answering customer questions:
@@ -264,8 +309,8 @@ const context = relevantChunks
   If the customer agrees, the system will handle ticket creation.
   Never claim that a ticket has been created unless the system confirms it.
 `,
-  },
-});
+      },
+    });
 
     let conversation = await Conversation.findOne({
       sessionId: sessionId,
@@ -278,38 +323,67 @@ const context = relevantChunks
       });
     }
 
-  if (regenerate) {
-  conversation.messages.pop();
+    // Save pending ticket details when AI offers ticket creation
+    if (
+      !regenerate &&
+      !edit &&
+      /would you like to create (a )?(support )?ticket/i.test(response.text)
+    ) {
+      const ticketSubject = userQuestion
+        .trim()
+        .split(/[.!?\n]/)[0]
+        .slice(0, 100);
 
-  conversation.messages.push({
-    role: "model",
-    text: response.text,
-  });
+        const ticketContext = [
+  ...(conversation.messages || [])
+    .filter((message) => message.role === "user")
+    .slice(-3)
+    .map((message) => message.text),
+  userQuestion,
+].join(" ");
 
-} else if (edit) {
-  conversation.messages = history.map((item) => ({
-    role: item.role,
-    text: item.parts[0].text,
-  }));
+      conversation.pendingTicket = {
+        subject: ticketSubject || "Customer Support Request",
+        description: ticketContext,
+        originalRequest: userQuestion,
+        category: detectTicketCategory(userQuestion),
+        priority: detectTicketPriority(ticketContext),
+        createdAt: new Date(),
+      };
+    }
 
-  conversation.messages.push({
-    role: "model",
-    text: response.text,
-  });
+    if (regenerate) {
+      conversation.messages.pop();
 
-} else {
-  const latestUserMessage = history[history.length - 1];
+      conversation.messages.push({
+        role: "model",
+        text: response.text,
+      });
 
-  conversation.messages.push({
-    role: "user",
-    text: latestUserMessage.parts[0].text,
-  });
+    } else if (edit) {
+      conversation.messages = history.map((item) => ({
+        role: item.role,
+        text: item.parts[0].text,
+      }));
 
-  conversation.messages.push({
-    role: "model",
-    text: response.text,
-  });
-}
+      conversation.messages.push({
+        role: "model",
+        text: response.text,
+      });
+
+    } else {
+      const latestUserMessage = history[history.length - 1];
+
+      conversation.messages.push({
+        role: "user",
+        text: latestUserMessage.parts[0].text,
+      });
+
+      conversation.messages.push({
+        role: "model",
+        text: response.text,
+      });
+    }
 
     await conversation.save();
 
@@ -338,7 +412,7 @@ export async function PATCH(request) {
     if (
       !sessionId ||
       !Number.isInteger(messageIndex) ||
-      ![ "positive", "negative", null ].includes(feedback)
+      !["positive", "negative", null].includes(feedback)
     ) {
       return Response.json(
         { error: "Invalid feedback data" },
@@ -407,19 +481,19 @@ export async function GET(request) {
   });
 
   const accessError = await verifyConversationAccess(
-  request,
-  sessionId,
-  conversation
-);
+    request,
+    sessionId,
+    conversation
+  );
 
-if (accessError) {
-  return accessError;
-}
+  if (accessError) {
+    return accessError;
+  }
 
   return Response.json({
-  messages: conversation ? conversation.messages : [],
-  handoffStatus: conversation?.handoffStatus || "none",
-});
+    messages: conversation ? conversation.messages : [],
+    handoffStatus: conversation?.handoffStatus || "none",
+  });
 }
 
 export async function DELETE(request) {
@@ -436,22 +510,22 @@ export async function DELETE(request) {
     }
 
     const conversation = await Conversation.findOne({
-  sessionId,
-});
+      sessionId,
+    });
 
-const accessError = await verifyConversationAccess(
-  request,
-  sessionId,
-  conversation
-);
+    const accessError = await verifyConversationAccess(
+      request,
+      sessionId,
+      conversation
+    );
 
-if (accessError) {
-  return accessError;
-}
+    if (accessError) {
+      return accessError;
+    }
 
-await Conversation.deleteOne({
-  sessionId,
-});
+    await Conversation.deleteOne({
+      sessionId,
+    });
 
     return Response.json({
       message: "Conversation deleted successfully",

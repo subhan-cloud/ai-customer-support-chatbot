@@ -31,19 +31,33 @@ const conversationSchema = new mongoose.Schema(
     },
 
     pendingTicket: {
-  subject: {
-    type: String,
-    default: null,
-  },
-  description: {
-    type: String,
-    default: null,
-  },
-  createdAt: {
-    type: Date,
-    default: null,
-  },
+      subject: {
+        type: String,
+        default: null,
+      },
+      description: {
+        type: String,
+        default: null,
+      },
+      originalRequest: {
+  type: String,
+  default: null,
 },
+      category: {
+        type: String,
+        enum: ["technical", "billing", "account", "general"],
+        default: "general",
+      },
+      priority: {
+        type: String,
+        enum: ["low", "medium", "high", "urgent"],
+        default: "medium",
+      },
+      createdAt: {
+        type: Date,
+        default: null,
+      },
+    },
 
     messages: [
       {

@@ -25,6 +25,17 @@ const ticketSchema = new mongoose.Schema(
       trim: true,
     },
 
+    category: {
+      type: String,
+      enum: ["technical", "billing", "account", "general"],
+      default: "general",
+    },
+    priority: {
+      type: String,
+      enum: ["low", "medium", "high", "urgent"],
+      default: "medium",
+    },
+
     status: {
       type: String,
       enum: ["open", "in-progress", "resolved", "closed"],
