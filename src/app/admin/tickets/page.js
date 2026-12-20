@@ -14,6 +14,7 @@ export default function AdminTicketsPage() {
     const [priorityFilter, setPriorityFilter] = useState("all");
     const [statusFilter, setStatusFilter] = useState("all");
     const [sortBy, setSortBy] = useState("newest");
+    const [searchQuery, setSearchQuery] = useState("");
 
     useEffect(() => {
         async function fetchTickets() {
@@ -134,34 +135,43 @@ export default function AdminTicketsPage() {
     }
 
     const filteredTickets = tickets.filter((ticket) => {
-        return (
-            (categoryFilter === "all" ||
-                ticket.category === categoryFilter) &&
-            (priorityFilter === "all" ||
-                ticket.priority === priorityFilter) &&
-            (statusFilter === "all" ||
-                ticket.status === statusFilter)
-        );
-    });
+    const query = searchQuery.trim().toLowerCase();
+
+    const matchesSearch = [
+        ticket.subject,
+        ticket.customer?.fullName,
+        ticket.customer?.email,
+    ].some((value) => value?.toLowerCase().includes(query));
+
+    return (
+        matchesSearch &&
+        (categoryFilter === "all" ||
+            ticket.category === categoryFilter) &&
+        (priorityFilter === "all" ||
+            ticket.priority === priorityFilter) &&
+        (statusFilter === "all" ||
+            ticket.status === statusFilter)
+    );
+});
 
     const priorityRank = {
-    urgent: 4,
-    high: 3,
-    medium: 2,
-    low: 1,
-};
+        urgent: 4,
+        high: 3,
+        medium: 2,
+        low: 1,
+    };
 
-const sortedTickets = [...filteredTickets].sort((a, b) => {
-    if (sortBy === "priority") {
-        return (priorityRank[b.priority] || 2) -
-            (priorityRank[a.priority] || 2);
-    }
+    const sortedTickets = [...filteredTickets].sort((a, b) => {
+        if (sortBy === "priority") {
+            return (priorityRank[b.priority] || 2) -
+                (priorityRank[a.priority] || 2);
+        }
 
-    const dateA = new Date(a.createdAt).getTime();
-    const dateB = new Date(b.createdAt).getTime();
+        const dateA = new Date(a.createdAt).getTime();
+        const dateB = new Date(b.createdAt).getTime();
 
-    return sortBy === "oldest" ? dateA - dateB : dateB - dateA;
-});
+        return sortBy === "oldest" ? dateA - dateB : dateB - dateA;
+    });
 
     return (
         <div className="min-h-screen bg-gray-50 p-8">
@@ -176,73 +186,87 @@ const sortedTickets = [...filteredTickets].sort((a, b) => {
 
                 <div className="mt-6">
     <label className="mb-1 block text-sm font-medium text-gray-700">
-        Category
+        Search Tickets
     </label>
 
-    <select
-        value={categoryFilter}
-        onChange={(e) => setCategoryFilter(e.target.value)}
-        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-    >
-        <option value="all">All Categories</option>
-        <option value="technical">Technical</option>
-        <option value="billing">Billing</option>
-        <option value="account">Account</option>
-        <option value="general">General</option>
-    </select>
+    <input
+        type="text"
+        placeholder="Search by subject, name or email..."
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        className="w-full max-w-md rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+    />
 </div>
 
-<div className="mt-4">
-    <label className="mb-1 block text-sm font-medium text-gray-700">
-        Priority
-    </label>
+                <div className="mt-6">
+                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                        Category
+                    </label>
 
-    <select
-        value={priorityFilter}
-        onChange={(e) => setPriorityFilter(e.target.value)}
-        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-    >
-        <option value="all">All Priorities</option>
-        <option value="urgent">Urgent</option>
-        <option value="high">High</option>
-        <option value="medium">Medium</option>
-        <option value="low">Low</option>
-    </select>
-</div>
+                    <select
+                        value={categoryFilter}
+                        onChange={(e) => setCategoryFilter(e.target.value)}
+                        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                    >
+                        <option value="all">All Categories</option>
+                        <option value="technical">Technical</option>
+                        <option value="billing">Billing</option>
+                        <option value="account">Account</option>
+                        <option value="general">General</option>
+                    </select>
+                </div>
 
-<div className="mt-4">
-    <label className="mb-1 block text-sm font-medium text-gray-700">
-        Status
-    </label>
+                <div className="mt-4">
+                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                        Priority
+                    </label>
 
-    <select
-        value={statusFilter}
-        onChange={(e) => setStatusFilter(e.target.value)}
-        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-    >
-        <option value="all">All Statuses</option>
-        <option value="open">Open</option>
-        <option value="in-progress">In Progress</option>
-        <option value="resolved">Resolved</option>
-        <option value="closed">Closed</option>
-    </select>
-</div>
+                    <select
+                        value={priorityFilter}
+                        onChange={(e) => setPriorityFilter(e.target.value)}
+                        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                    >
+                        <option value="all">All Priorities</option>
+                        <option value="urgent">Urgent</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                </div>
 
-<div className="mt-4">
-    <label className="mb-1 block text-sm font-medium text-gray-700">
-        Sort By
-    </label>
+                <div className="mt-4">
+                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                        Status
+                    </label>
 
-    <select
-        value={sortBy}
-        onChange={(e) => setSortBy(e.target.value)}
-        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
-    >
-        <option value="newest">Newest First</option>
-        <option value="oldest">Oldest First</option>
-        <option value="priority">Highest Priority First</option>
-    </select>
-</div>
+                    <select
+                        value={statusFilter}
+                        onChange={(e) => setStatusFilter(e.target.value)}
+                        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                    >
+                        <option value="all">All Statuses</option>
+                        <option value="open">Open</option>
+                        <option value="in-progress">In Progress</option>
+                        <option value="resolved">Resolved</option>
+                        <option value="closed">Closed</option>
+                    </select>
+                </div>
+
+                <div className="mt-4">
+                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                        Sort By
+                    </label>
+
+                    <select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+                    >
+                        <option value="newest">Newest First</option>
+                        <option value="oldest">Oldest First</option>
+                        <option value="priority">Highest Priority First</option>
+                    </select>
+                </div>
 
                 {isLoading ? (
                     <p className="mt-8 text-gray-500">
@@ -254,8 +278,8 @@ const sortedTickets = [...filteredTickets].sort((a, b) => {
                     <div className="mt-8 rounded-xl border bg-white p-8 text-center">
                         <h2 className="font-semibold text-gray-800">
                             {tickets.length === 0
-    ? "No support tickets found"
-    : "No matching tickets found"}
+                                ? "No support tickets found"
+                                : "No matching tickets found"}
                         </h2>
                         <p className="mt-2 text-sm text-gray-500">
                             Customer support tickets will appear here.
@@ -301,11 +325,11 @@ const sortedTickets = [...filteredTickets].sort((a, b) => {
                                         <td className="px-6 py-4">
                                             <span
                                                 className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${{
-                                                        low: "bg-green-100 text-green-700",
-                                                        medium: "bg-yellow-100 text-yellow-700",
-                                                        high: "bg-orange-100 text-orange-700",
-                                                        urgent: "bg-red-100 text-red-700",
-                                                    }[ticket.priority] || "bg-yellow-100 text-yellow-700"
+                                                    low: "bg-green-100 text-green-700",
+                                                    medium: "bg-yellow-100 text-yellow-700",
+                                                    high: "bg-orange-100 text-orange-700",
+                                                    urgent: "bg-red-100 text-red-700",
+                                                }[ticket.priority] || "bg-yellow-100 text-yellow-700"
                                                     }`}
                                             >
                                                 {ticket.priority || "medium"}
