@@ -10,6 +10,10 @@ export default function AdminTicketsPage() {
     const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
     const [agents, setAgents] = useState([]);
     const [isUpdatingAssignment, setIsUpdatingAssignment] = useState(false);
+    const [categoryFilter, setCategoryFilter] = useState("all");
+    const [priorityFilter, setPriorityFilter] = useState("all");
+    const [statusFilter, setStatusFilter] = useState("all");
+    const [sortBy, setSortBy] = useState("newest");
 
     useEffect(() => {
         async function fetchTickets() {
@@ -129,6 +133,36 @@ export default function AdminTicketsPage() {
         }
     }
 
+    const filteredTickets = tickets.filter((ticket) => {
+        return (
+            (categoryFilter === "all" ||
+                ticket.category === categoryFilter) &&
+            (priorityFilter === "all" ||
+                ticket.priority === priorityFilter) &&
+            (statusFilter === "all" ||
+                ticket.status === statusFilter)
+        );
+    });
+
+    const priorityRank = {
+    urgent: 4,
+    high: 3,
+    medium: 2,
+    low: 1,
+};
+
+const sortedTickets = [...filteredTickets].sort((a, b) => {
+    if (sortBy === "priority") {
+        return (priorityRank[b.priority] || 2) -
+            (priorityRank[a.priority] || 2);
+    }
+
+    const dateA = new Date(a.createdAt).getTime();
+    const dateB = new Date(b.createdAt).getTime();
+
+    return sortBy === "oldest" ? dateA - dateB : dateB - dateA;
+});
+
     return (
         <div className="min-h-screen bg-gray-50 p-8">
             <div className="mx-auto max-w-7xl">
@@ -140,16 +174,88 @@ export default function AdminTicketsPage() {
                     View and manage customer support tickets.
                 </p>
 
+                <div className="mt-6">
+    <label className="mb-1 block text-sm font-medium text-gray-700">
+        Category
+    </label>
+
+    <select
+        value={categoryFilter}
+        onChange={(e) => setCategoryFilter(e.target.value)}
+        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+    >
+        <option value="all">All Categories</option>
+        <option value="technical">Technical</option>
+        <option value="billing">Billing</option>
+        <option value="account">Account</option>
+        <option value="general">General</option>
+    </select>
+</div>
+
+<div className="mt-4">
+    <label className="mb-1 block text-sm font-medium text-gray-700">
+        Priority
+    </label>
+
+    <select
+        value={priorityFilter}
+        onChange={(e) => setPriorityFilter(e.target.value)}
+        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+    >
+        <option value="all">All Priorities</option>
+        <option value="urgent">Urgent</option>
+        <option value="high">High</option>
+        <option value="medium">Medium</option>
+        <option value="low">Low</option>
+    </select>
+</div>
+
+<div className="mt-4">
+    <label className="mb-1 block text-sm font-medium text-gray-700">
+        Status
+    </label>
+
+    <select
+        value={statusFilter}
+        onChange={(e) => setStatusFilter(e.target.value)}
+        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+    >
+        <option value="all">All Statuses</option>
+        <option value="open">Open</option>
+        <option value="in-progress">In Progress</option>
+        <option value="resolved">Resolved</option>
+        <option value="closed">Closed</option>
+    </select>
+</div>
+
+<div className="mt-4">
+    <label className="mb-1 block text-sm font-medium text-gray-700">
+        Sort By
+    </label>
+
+    <select
+        value={sortBy}
+        onChange={(e) => setSortBy(e.target.value)}
+        className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm"
+    >
+        <option value="newest">Newest First</option>
+        <option value="oldest">Oldest First</option>
+        <option value="priority">Highest Priority First</option>
+    </select>
+</div>
+
                 {isLoading ? (
                     <p className="mt-8 text-gray-500">
                         Loading tickets...
                     </p>
                 ) : error ? (
                     <p className="mt-8 text-red-600">{error}</p>
-                ) : tickets.length === 0 ? (
+                ) : sortedTickets.length === 0 ? (
                     <div className="mt-8 rounded-xl border bg-white p-8 text-center">
                         <h2 className="font-semibold text-gray-800">
-                            No support tickets found
+                            {tickets.length === 0
+    ? "No support tickets found"
+    : "No matching tickets found"}
                         </h2>
                         <p className="mt-2 text-sm text-gray-500">
                             Customer support tickets will appear here.
@@ -172,7 +278,7 @@ export default function AdminTicketsPage() {
                             </thead>
 
                             <tbody className="divide-y">
-                                {tickets.map((ticket) => (
+                                {sortedTickets.map((ticket) => (
                                     <tr key={ticket._id} className="hover:bg-gray-50">
                                         <td className="px-6 py-4 font-medium text-gray-900">
                                             {ticket.subject}
@@ -193,19 +299,18 @@ export default function AdminTicketsPage() {
                                         </td>
 
                                         <td className="px-6 py-4">
-    <span
-        className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
-            {
-                low: "bg-green-100 text-green-700",
-                medium: "bg-yellow-100 text-yellow-700",
-                high: "bg-orange-100 text-orange-700",
-                urgent: "bg-red-100 text-red-700",
-            }[ticket.priority] || "bg-yellow-100 text-yellow-700"
-        }`}
-    >
-        {ticket.priority || "medium"}
-    </span>
-</td>
+                                            <span
+                                                className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${{
+                                                        low: "bg-green-100 text-green-700",
+                                                        medium: "bg-yellow-100 text-yellow-700",
+                                                        high: "bg-orange-100 text-orange-700",
+                                                        urgent: "bg-red-100 text-red-700",
+                                                    }[ticket.priority] || "bg-yellow-100 text-yellow-700"
+                                                    }`}
+                                            >
+                                                {ticket.priority || "medium"}
+                                            </span>
+                                        </td>
 
 
                                         <td className="px-6 py-4">
