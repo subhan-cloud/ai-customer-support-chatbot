@@ -163,6 +163,8 @@ export default function AdminTicketsPage() {
                                     <th className="px-6 py-4">Subject</th>
                                     <th className="px-6 py-4">Customer</th>
                                     <th className="px-6 py-4">Email</th>
+                                    <th className="px-6 py-4">Category</th>
+                                    <th className="px-6 py-4">Priority</th>
                                     <th className="px-6 py-4">Status</th>
                                     <th className="px-6 py-4">Assigned Agent</th>
                                     <th className="px-6 py-4">Created</th>
@@ -183,6 +185,27 @@ export default function AdminTicketsPage() {
                                         <td className="px-6 py-4 text-gray-600">
                                             {ticket.customer?.email || "Unavailable"}
                                         </td>
+
+                                        <td className="px-6 py-4">
+                                            <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium capitalize text-blue-700">
+                                                {ticket.category || "general"}
+                                            </span>
+                                        </td>
+
+                                        <td className="px-6 py-4">
+    <span
+        className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
+            {
+                low: "bg-green-100 text-green-700",
+                medium: "bg-yellow-100 text-yellow-700",
+                high: "bg-orange-100 text-orange-700",
+                urgent: "bg-red-100 text-red-700",
+            }[ticket.priority] || "bg-yellow-100 text-yellow-700"
+        }`}
+    >
+        {ticket.priority || "medium"}
+    </span>
+</td>
 
 
                                         <td className="px-6 py-4">
