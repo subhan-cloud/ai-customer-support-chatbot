@@ -15,6 +15,8 @@ export default function AdminTicketsPage() {
     const [statusFilter, setStatusFilter] = useState("all");
     const [sortBy, setSortBy] = useState("newest");
     const [searchQuery, setSearchQuery] = useState("");
+    const [selectedTicket, setSelectedTicket] = useState(null);
+    const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
 
     useEffect(() => {
         async function fetchTickets() {
@@ -88,6 +90,12 @@ export default function AdminTicketsPage() {
                 )
             );
 
+            setSelectedTicket((previousTicket) =>
+    previousTicket && previousTicket._id === ticketId
+        ? { ...previousTicket, status: data.ticket.status }
+        : previousTicket
+);
+
         } catch (error) {
             setError(error.message);
         } finally {
@@ -134,25 +142,30 @@ export default function AdminTicketsPage() {
         }
     }
 
+    function handleOpenTicket(ticket) {
+        setSelectedTicket(ticket);
+        setIsTicketModalOpen(true);
+    }
+
     const filteredTickets = tickets.filter((ticket) => {
-    const query = searchQuery.trim().toLowerCase();
+        const query = searchQuery.trim().toLowerCase();
 
-    const matchesSearch = [
-        ticket.subject,
-        ticket.customer?.fullName,
-        ticket.customer?.email,
-    ].some((value) => value?.toLowerCase().includes(query));
+        const matchesSearch = [
+            ticket.subject,
+            ticket.customer?.fullName,
+            ticket.customer?.email,
+        ].some((value) => value?.toLowerCase().includes(query));
 
-    return (
-        matchesSearch &&
-        (categoryFilter === "all" ||
-            ticket.category === categoryFilter) &&
-        (priorityFilter === "all" ||
-            ticket.priority === priorityFilter) &&
-        (statusFilter === "all" ||
-            ticket.status === statusFilter)
-    );
-});
+        return (
+            matchesSearch &&
+            (categoryFilter === "all" ||
+                ticket.category === categoryFilter) &&
+            (priorityFilter === "all" ||
+                ticket.priority === priorityFilter) &&
+            (statusFilter === "all" ||
+                ticket.status === statusFilter)
+        );
+    });
 
     const priorityRank = {
         urgent: 4,
@@ -185,18 +198,18 @@ export default function AdminTicketsPage() {
                 </p>
 
                 <div className="mt-6">
-    <label className="mb-1 block text-sm font-medium text-gray-700">
-        Search Tickets
-    </label>
+                    <label className="mb-1 block text-sm font-medium text-gray-700">
+                        Search Tickets
+                    </label>
 
-    <input
-        type="text"
-        placeholder="Search by subject, name or email..."
-        value={searchQuery}
-        onChange={(e) => setSearchQuery(e.target.value)}
-        className="w-full max-w-md rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
-    />
-</div>
+                    <input
+                        type="text"
+                        placeholder="Search by subject, name or email..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="w-full max-w-md rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-500"
+                    />
+                </div>
 
                 <div className="mt-6">
                     <label className="mb-1 block text-sm font-medium text-gray-700">
@@ -304,8 +317,13 @@ export default function AdminTicketsPage() {
                             <tbody className="divide-y">
                                 {sortedTickets.map((ticket) => (
                                     <tr key={ticket._id} className="hover:bg-gray-50">
-                                        <td className="px-6 py-4 font-medium text-gray-900">
-                                            {ticket.subject}
+                                        <td className="px-6 py-4">
+                                            <button
+                                                onClick={() => handleOpenTicket(ticket)}
+                                                className="font-medium text-blue-600 hover:text-blue-800 hover:underline"
+                                            >
+                                                {ticket.subject}
+                                            </button>
                                         </td>
 
                                         <td className="px-6 py-4 text-gray-700">
@@ -382,7 +400,102 @@ export default function AdminTicketsPage() {
                     </div>
                 )}
             </div>
+            {/* Ticket Details Modal */}
+            {isTicketModalOpen && selectedTicket && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
+                        <div className="flex items-center justify-between border-b pb-4">
+                            <h2 className="text-xl font-bold text-gray-900">
+                                Ticket Details
+                            </h2>
+
+                            <button
+                                onClick={() => {
+                                    setIsTicketModalOpen(false);
+                                    setSelectedTicket(null);
+                                }}
+                                className="text-gray-500 hover:text-gray-800"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <div className="mt-5">
+                            <h3 className="text-lg font-semibold text-gray-900">
+                                {selectedTicket.subject}
+                            </h3>
+
+                            <p className="mt-2 text-sm text-gray-600">
+                                {selectedTicket.description}
+                            </p>
+
+                            <div className="mt-5 rounded-lg bg-gray-50 p-4">
+                                <h4 className="font-semibold text-gray-800">
+                                    Customer Information
+                                </h4>
+
+                                <p className="mt-2 text-sm text-gray-600">
+                                    Name: {selectedTicket.customer?.fullName || "Deleted Customer"}
+                                </p>
+
+                                <p className="mt-1 text-sm text-gray-600">
+                                    Email: {selectedTicket.customer?.email || "Unavailable"}
+                                </p>
+
+                                <p className="mt-1 text-sm text-gray-600">
+                                    Category: {selectedTicket.category || "general"}
+                                </p>
+
+                                <p className="mt-1 text-sm text-gray-600">
+                                    Priority: {selectedTicket.priority || "medium"}
+                                </p>
+
+                                <p className="mt-1 text-sm text-gray-600">
+                                    Created: {new Date(selectedTicket.createdAt).toLocaleString()}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="mt-6">
+                            <h4 className="mb-3 font-semibold text-gray-900">
+                                Conversation History
+                            </h4>
+
+                            {selectedTicket.replies?.length > 0 ? (
+                                <div className="max-h-64 space-y-3 overflow-y-auto">
+                                    {selectedTicket.replies.map((reply, index) => (
+                                        <div
+                                            key={index}
+                                            className="rounded-lg border border-gray-200 bg-white p-3"
+                                        >
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-sm font-semibold capitalize text-gray-800">
+                                                    {reply.senderRole === "agent"
+                                                        ? "Support Agent"
+                                                        : "Customer"}
+                                                </span>
+
+                                                <span className="text-xs text-gray-400">
+                                                    {new Date(reply.createdAt).toLocaleString()}
+                                                </span>
+                                            </div>
+
+                                            <p className="mt-2 text-sm text-gray-600">
+                                                {reply.message}
+                                            </p>
+                                        </div>
+                                    ))}
+                                </div>
+                            ) : (
+                                <p className="text-sm text-gray-500">
+                                    No replies have been added to this ticket yet.
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
         </div>
     );
-
 }
+
