@@ -20,6 +20,16 @@ const conversationSchema = new mongoose.Schema(
       default: "none",
     },
 
+        aiSummary: {
+      type: String,
+      default: null,
+    },
+
+    summaryGeneratedAt: {
+      type: Date,
+      default: null,
+    },
+
     isLocked: {
       type: Boolean,
       default: false,

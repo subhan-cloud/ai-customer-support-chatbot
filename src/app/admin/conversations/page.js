@@ -30,13 +30,12 @@ export default function AdminConversationsPage() {
                 throw new Error(data.message || "Failed to assign agent.");
             }
 
-            setConversations((prev) =>
-                prev.map((conversation) =>
-                    conversation._id === conversationId
-                        ? { ...conversation, assignedAgent: agentId || null }
-                        : conversation
-                )
-            );
+            const updatedResponse = await fetch("/api/admin/conversations");
+const updatedData = await updatedResponse.json();
+
+if (updatedResponse.ok) {
+    setConversations(updatedData.conversations || []);
+}
         } catch (error) {
             alert(error.message);
         }

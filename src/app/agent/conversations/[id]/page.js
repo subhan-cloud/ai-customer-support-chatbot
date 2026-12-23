@@ -206,6 +206,31 @@ export default function AgentConversationPage() {
                     </button>
                 </div>
 
+                <div className="mb-6 rounded-xl border border-purple-200 bg-purple-50 p-5">
+                    <div className="mb-3 flex items-center gap-2">
+                        <span className="text-xl">✨</span>
+                        <h2 className="text-lg font-semibold text-purple-900">
+                            AI Conversation Summary
+                        </h2>
+                    </div>
+
+                    {conversation.aiSummary ? (
+                        <p className="whitespace-pre-wrap text-sm leading-6 text-gray-700">
+                            {conversation.aiSummary}
+                        </p>
+                    ) : (
+                        <p className="text-sm text-gray-500">
+                            AI summary is not available for this conversation.
+                        </p>
+                    )}
+
+                    {conversation.summaryGeneratedAt && (
+                        <p className="mt-3 text-xs text-gray-500">
+                            Generated: {new Date(conversation.summaryGeneratedAt).toLocaleString()}
+                        </p>
+                    )}
+                </div>
+
                 <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
 
                     <h2 className="mb-6 text-lg font-semibold text-gray-900">
