@@ -17,6 +17,9 @@ export default function AdminTicketsPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [selectedTicket, setSelectedTicket] = useState(null);
     const [isTicketModalOpen, setIsTicketModalOpen] = useState(false);
+    const [recommendations, setRecommendations] = useState([]);
+    const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
+    const [recommendationError, setRecommendationError] = useState("");
 
     useEffect(() => {
         async function fetchTickets() {
@@ -91,10 +94,10 @@ export default function AdminTicketsPage() {
             );
 
             setSelectedTicket((previousTicket) =>
-    previousTicket && previousTicket._id === ticketId
-        ? { ...previousTicket, status: data.ticket.status }
-        : previousTicket
-);
+                previousTicket && previousTicket._id === ticketId
+                    ? { ...previousTicket, status: data.ticket.status }
+                    : previousTicket
+            );
 
         } catch (error) {
             setError(error.message);
@@ -135,6 +138,12 @@ export default function AdminTicketsPage() {
                 )
             );
 
+            setSelectedTicket((previousTicket) =>
+                previousTicket && previousTicket._id === ticketId
+                    ? { ...previousTicket, assignedAgent: data.ticket.assignedAgent }
+                    : previousTicket
+            );
+
         } catch (error) {
             setError(error.message);
         } finally {
@@ -142,9 +151,36 @@ export default function AdminTicketsPage() {
         }
     }
 
+    async function fetchRecommendations(ticketId) {
+        setIsLoadingRecommendations(true);
+        setRecommendationError("");
+        setRecommendations([]);
+
+        try {
+            const response = await fetch(
+                `/api/admin/tickets/${ticketId}/recommendations`
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Failed to fetch recommendations."
+                );
+            }
+
+            setRecommendations(data.recommendations || []);
+        } catch (error) {
+            setRecommendationError(error.message);
+        } finally {
+            setIsLoadingRecommendations(false);
+        }
+    }
+
     function handleOpenTicket(ticket) {
         setSelectedTicket(ticket);
         setIsTicketModalOpen(true);
+        fetchRecommendations(ticket._id);
     }
 
     const filteredTickets = tickets.filter((ticket) => {
@@ -454,6 +490,78 @@ export default function AdminTicketsPage() {
                                     Created: {new Date(selectedTicket.createdAt).toLocaleString()}
                                 </p>
                             </div>
+                        </div>
+                        <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+                            <h4 className="mb-3 font-semibold text-gray-900">
+                                AI Agent Recommendations
+                            </h4>
+
+                            {isLoadingRecommendations ? (
+                                <p className="text-sm text-gray-500">
+                                    Finding the best agents...
+                                </p>
+                            ) : recommendationError ? (
+                                <p className="text-sm text-red-600">
+                                    {recommendationError}
+                                </p>
+                            ) : recommendations.length === 0 ? (
+                                <p className="text-sm text-gray-500">
+                                    No agent recommendations available.
+                                </p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {recommendations.map((agent) => (
+                                        <div
+                                            key={agent._id}
+                                            className="rounded-lg border border-gray-200 bg-white p-3"
+                                        >
+                                            <div className="flex items-center justify-between">
+                                                <p className="font-semibold text-gray-900">
+                                                    {agent.fullName}
+                                                </p>
+
+                                                <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-700">
+                                                    Score: {agent.score}
+                                                </span>
+                                            </div>
+
+                                            <p className="mt-1 text-sm text-gray-600">
+                                                Skills: {agent.skills?.join(", ") || "No skills"}
+                                            </p>
+
+                                            <p className="mt-1 text-sm text-gray-600">
+                                                Availability: {agent.availability}
+                                            </p>
+
+                                            <p className="mt-1 text-sm text-gray-600">
+                                                Active Tickets: {agent.activeWorkload}
+                                            </p>
+
+                                            <p className="mt-1 text-sm font-medium">
+                                                {agent.hasSkillMatch ? (
+                                                    <span className="text-green-600">
+                                                        Matching skills
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-orange-600">
+                                                        No matching skills
+                                                    </span>
+                                                )}
+                                            </p>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleAssignAgent(selectedTicket._id, agent._id)
+                                                }
+                                                disabled={isUpdatingAssignment}
+                                                className="mt-3 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
+                                            >
+                                                {isUpdatingAssignment ? "Assigning..." : "Assign This Agent"}
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                         <div className="mt-6">
                             <h4 className="mb-3 font-semibold text-gray-900">

@@ -10,6 +10,7 @@ export default function AgentsPage() {
     const [fullName, setFullName] = useState("");
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [skills, setSkills] = useState("");
     const [isCreating, setIsCreating] = useState(false);
 
     useEffect(() => {
@@ -49,6 +50,10 @@ export default function AgentsPage() {
                     fullName,
                     email,
                     password,
+                    skills: skills
+                        .split(",")
+                        .map((skill) => skill.trim().toLowerCase())
+                        .filter(Boolean),
                 }),
             });
 
@@ -64,6 +69,7 @@ export default function AgentsPage() {
             setFullName("");
             setEmail("");
             setPassword("");
+            setSkills("");
             setShowCreateForm(false);
         } catch (error) {
             setError("Something went wrong while creating the agent.");
@@ -144,6 +150,23 @@ export default function AgentsPage() {
                                     minLength={8}
                                 />
                             </div>
+                            <div className="space-y-2">
+                                <label className="block text-sm font-medium text-gray-700">
+                                    Agent Skills
+                                </label>
+
+                                <input
+                                    type="text"
+                                    value={skills}
+                                    onChange={(e) => setSkills(e.target.value)}
+                                    placeholder="e.g. technical, billing, account"
+                                    className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
+                                />
+
+                                <p className="text-xs text-gray-500">
+                                    Separate multiple skills with commas.
+                                </p>
+                            </div>
                             <div className="flex justify-end gap-3">
                                 <button
                                     type="button"
@@ -152,6 +175,7 @@ export default function AgentsPage() {
                                         setFullName("");
                                         setEmail("");
                                         setPassword("");
+                                        setSkills("");
                                         setError("");
                                     }}
                                     className="rounded-lg border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
@@ -210,6 +234,7 @@ export default function AgentsPage() {
                                         <th className="px-6 py-4 font-medium">Name</th>
                                         <th className="px-6 py-4 font-medium">Email</th>
                                         <th className="px-6 py-4 font-medium">Role</th>
+                                        <th className="px-6 py-4 font-medium">Skills</th>
                                         <th className="px-6 py-4 font-medium">Availability</th>
                                         <th className="px-6 py-4 font-medium">Created</th>
                                     </tr>
@@ -229,13 +254,18 @@ export default function AgentsPage() {
                                                     Agent
                                                 </span>
                                             </td>
+                                            <td className="px-6 py-4 text-gray-600">
+                                                {agent.skills?.length > 0
+                                                    ? agent.skills.join(", ")
+                                                    : "No skills added"}
+                                            </td>
                                             <td className="px-6 py-4">
                                                 <span
                                                     className={`rounded-full px-3 py-1 text-xs font-medium ${agent.availability === "available"
-                                                            ? "bg-green-50 text-green-700"
-                                                            : agent.availability === "busy"
-                                                                ? "bg-yellow-50 text-yellow-700"
-                                                                : "bg-gray-100 text-gray-600"
+                                                        ? "bg-green-50 text-green-700"
+                                                        : agent.availability === "busy"
+                                                            ? "bg-yellow-50 text-yellow-700"
+                                                            : "bg-gray-100 text-gray-600"
                                                         }`}
                                                 >
                                                     {agent.availability

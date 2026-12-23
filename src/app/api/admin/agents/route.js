@@ -17,7 +17,7 @@ export async function POST(request) {
 
         await connectDB();
 
-        const { fullName, email, password } = await request.json();
+        const { fullName, email, password, skills = [] } = await request.json();
 
         if (!fullName || !email || !password) {
             return NextResponse.json(
@@ -46,18 +46,21 @@ export async function POST(request) {
             email: normalizedEmail,
             passwordHash,
             role: "agent",
+            skills,
         });
 
         return NextResponse.json(
             {
                 message: "Agent account created successfully.",
-                agent: {
-                    _id: agent._id.toString(),
-                    fullName: agent.fullName,
-                    email: agent.email,
-                    role: agent.role,
-                    createdAt: agent.createdAt,
-                },
+               agent: {
+    _id: agent._id.toString(),
+    fullName: agent.fullName,
+    email: agent.email,
+    role: agent.role,
+    skills: agent.skills,
+    availability: agent.availability,
+    createdAt: agent.createdAt,
+},
             },
             { status: 201 }
         );
@@ -85,7 +88,7 @@ export async function GET() {
         await connectDB();
 
         const agents = await Admin.find({ role: "agent" })
-            .select("fullName email role availability createdAt")
+            .select("fullName email role availability skills createdAt")
             .sort({ createdAt: -1 });
 
         return NextResponse.json({ agents });
