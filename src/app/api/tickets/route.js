@@ -100,14 +100,20 @@ export async function POST(request) {
     );
 
     const bestAgent = rankedAgents[0] || null;
+    
+    const sentiment = detectTicketSentiment(
+  `${subject} ${description}`
+);
+
+const finalPriority =
+  sentiment === "frustrated" ? "high" : "medium";
 
     const ticket = await Ticket.create({
       customer: customer._id,
       subject: subject.trim(),
       description: description.trim(),
-      sentiment: detectTicketSentiment(
-  `${subject} ${description}`
-),
+      sentiment: sentiment,
+priority: finalPriority,
       assignedAgent: bestAgent?.agent._id || null,
     });
 

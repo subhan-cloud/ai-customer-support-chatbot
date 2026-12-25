@@ -289,12 +289,19 @@ export async function POST(request) {
 
         const bestAgent = rankedAgents[0] || null;
 
+        const finalPriority =
+  pendingTicket.priority === "urgent"
+    ? "urgent"
+    : pendingTicket.sentiment === "frustrated"
+      ? "high"
+      : pendingTicket.priority || "medium";
+
         const ticket = await Ticket.create({
           customer: customer._id,
           subject: pendingTicket.subject,
           description: pendingTicket.description,
           category: ticketCategory,
-          priority: pendingTicket.priority || "medium",
+          priority: finalPriority,
           sentiment: pendingTicket.sentiment || "neutral",
           assignedAgent: bestAgent?.agent._id || null,
         });
