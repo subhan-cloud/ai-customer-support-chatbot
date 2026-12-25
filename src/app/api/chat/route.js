@@ -3,6 +3,7 @@ import connectDB from "@/lib/mongodb";
 import Conversation from "@/models/Conversation";
 import { retrieveRelevantChunks } from "@/lib/rag";
 import { jwtVerify } from "jose";
+import Admin from "@/models/Admin";
 
 import Ticket from "@/models/Ticket";
 import Customer from "@/models/Customer";
@@ -222,14 +223,45 @@ export async function POST(request) {
 
         const pendingTicket = existingConversation.pendingTicket;
 
+        const availableAgents = await Admin.find({
+          role: "agent",
+          availability: "available",
+        });
+
+        const ticketCategory = pendingTicket.category || "general";
+
+        const matchingAgents = availableAgents.filter((agent) =>
+          agent.skills?.includes(ticketCategory)
+        );
+
+        const rankedAgents = await Promise.all(
+          matchingAgents.map(async (agent) => {
+            const activeWorkload = await Ticket.countDocuments({
+              assignedAgent: agent._id,
+              status: { $in: ["open", "in-progress"] },
+            });
+
+            return {
+              agent,
+              activeWorkload,
+            };
+          })
+        );
+
+        rankedAgents.sort(
+          (a, b) => a.activeWorkload - b.activeWorkload
+        );
+
+        const bestAgent = rankedAgents[0] || null;
+
         const ticket = await Ticket.create({
           customer: customer._id,
           subject: pendingTicket.subject,
           description: pendingTicket.description,
-          category: pendingTicket.category || "general",
+          category: ticketCategory,
           priority: pendingTicket.priority || "medium",
+          assignedAgent: bestAgent?.agent._id || null,
         });
-
         existingConversation.pendingTicket = {
           subject: null,
           description: null,

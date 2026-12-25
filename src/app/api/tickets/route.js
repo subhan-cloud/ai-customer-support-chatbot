@@ -5,6 +5,7 @@ import { jwtVerify } from "jose";
 import connectDB from "@/lib/mongodb";
 import Ticket from "@/models/Ticket";
 import Customer from "@/models/Customer";
+import Admin from "@/models/Admin";
 
 export async function POST(request) {
   try {
@@ -51,11 +52,41 @@ export async function POST(request) {
       );
     }
 
-    const ticket = await Ticket.create({
-      customer: customer._id,
-      subject: subject.trim(),
-      description: description.trim(),
+    const availableAgents = await Admin.find({
+      role: "agent",
+      availability: "available",
     });
+
+    const matchingAgents = availableAgents.filter((agent) =>
+      agent.skills?.includes("general")
+    );
+
+    const rankedAgents = await Promise.all(
+      matchingAgents.map(async (agent) => {
+        const activeWorkload = await Ticket.countDocuments({
+          assignedAgent: agent._id,
+          status: { $in: ["open", "in-progress"] },
+        });
+
+        return {
+          agent,
+          activeWorkload,
+        };
+      })
+    );
+
+    rankedAgents.sort(
+      (a, b) => a.activeWorkload - b.activeWorkload
+    );
+
+    const bestAgent = rankedAgents[0] || null;
+
+    const ticket = await Ticket.create({
+  customer: customer._id,
+  subject: subject.trim(),
+  description: description.trim(),
+  assignedAgent: bestAgent?.agent._id || null,
+});
 
     return NextResponse.json(
       {
