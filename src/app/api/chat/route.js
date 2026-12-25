@@ -126,42 +126,56 @@ async function verifyCustomer(request) {
 function detectTicketCategory(message) {
   const text = message.toLowerCase();
 
-  if (/payment|billing|invoice|refund|subscription|charged|price/.test(text)) {
+  // Billing-related issues
+  if (
+    /payment|billing|invoice|refund|subscription|charged|price|transaction|purchase|payment failed|overcharged/.test(text)
+  ) {
     return "billing";
   }
 
-  if (/login|log in|password|account|username|profile|sign in/.test(text)) {
+  // Account-related issues
+  if (
+    /login|log in|password|account|username|profile|sign in|register|registration|forgot password|reset password|locked account/.test(text)
+  ) {
     return "account";
   }
 
-  if (/error|bug|crash|broken|not working|technical|server|loading/.test(text)) {
+  // Technical issues
+  if (
+    /error|bug|crash|broken|not working|technical|server|loading|slow|website down|app crash|installation|software|connection|failed to load/.test(text)
+  ) {
     return "technical";
   }
 
+  // Default category
   return "general";
 }
 
 function detectTicketPriority(message) {
   const text = message.toLowerCase();
 
+  // Urgent priority
   if (
-    /urgent|emergency|critical|completely down|service outage|all users affected/.test(text)
+    /urgent|emergency|critical|completely down|service outage|all users affected|security breach|data loss/.test(text)
   ) {
     return "urgent";
   }
 
+  // High priority
   if (
-    /serious|major|cannot access|unable to access|not working|failed|failure/.test(text)
+    /serious|major|cannot access|unable to access|not working|failed|failure|blocked|multiple errors/.test(text)
   ) {
     return "high";
   }
 
+  // Low priority
   if (
-    /question|general inquiry|information|minor/.test(text)
+    /question|general inquiry|information|minor|suggestion|feature request/.test(text)
   ) {
     return "low";
   }
 
+  // Default priority
   return "medium";
 }
 
