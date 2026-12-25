@@ -344,6 +344,7 @@ export default function AdminTicketsPage() {
                                     <th className="px-6 py-4">Email</th>
                                     <th className="px-6 py-4">Category</th>
                                     <th className="px-6 py-4">Priority</th>
+                                    <th className="px-6 py-4">Sentiment</th>
                                     <th className="px-6 py-4">Status</th>
                                     <th className="px-6 py-4">Assigned Agent</th>
                                     <th className="px-6 py-4">Created</th>
@@ -387,6 +388,19 @@ export default function AdminTicketsPage() {
                                                     }`}
                                             >
                                                 {ticket.priority || "medium"}
+                                            </span>
+                                        </td>
+
+                                        <td className="px-6 py-4">
+                                            <span
+                                                className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${{
+                                                        frustrated: "bg-red-100 text-red-700",
+                                                        neutral: "bg-gray-100 text-gray-700",
+                                                        positive: "bg-green-100 text-green-700",
+                                                    }[ticket.sentiment] || "bg-gray-100 text-gray-700"
+                                                    }`}
+                                            >
+                                                {ticket.sentiment || "neutral"}
                                             </span>
                                         </td>
 
@@ -484,6 +498,12 @@ export default function AdminTicketsPage() {
 
                                 <p className="mt-1 text-sm text-gray-600">
                                     Priority: {selectedTicket.priority || "medium"}
+                                </p>
+
+                                <p className="mt-1 text-sm text-gray-600">
+                                    Sentiment: <span className="font-semibold capitalize">
+                                        {selectedTicket.sentiment || "neutral"}
+                                    </span>
                                 </p>
 
                                 <p className="mt-1 text-sm text-gray-600">

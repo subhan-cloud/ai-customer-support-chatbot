@@ -36,6 +36,12 @@ const ticketSchema = new mongoose.Schema(
       default: "medium",
     },
 
+    sentiment: {
+  type: String,
+  enum: ["positive", "neutral", "frustrated"],
+  default: "neutral",
+},
+
     status: {
       type: String,
       enum: ["open", "in-progress", "resolved", "closed"],

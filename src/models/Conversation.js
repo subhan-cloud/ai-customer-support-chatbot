@@ -63,6 +63,11 @@ const conversationSchema = new mongoose.Schema(
         enum: ["low", "medium", "high", "urgent"],
         default: "medium",
       },
+      sentiment: {
+  type: String,
+  enum: ["positive", "neutral", "frustrated"],
+  default: "neutral",
+},
       createdAt: {
         type: Date,
         default: null,

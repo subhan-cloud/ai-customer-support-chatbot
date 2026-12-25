@@ -179,6 +179,27 @@ function detectTicketPriority(message) {
   return "medium";
 }
 
+function detectTicketSentiment(message) {
+  const text = message.toLowerCase();
+
+  // Frustrated sentiment
+  if (
+    /angry|frustrated|furious|terrible|worst|disappointed|unacceptable|fed up|ridiculous|waste of time|very upset/.test(text)
+  ) {
+    return "frustrated";
+  }
+
+  // Positive sentiment
+  if (
+    /thank you|thanks|great|excellent|awesome|happy|appreciate|wonderful|satisfied/.test(text)
+  ) {
+    return "positive";
+  }
+
+  // Default sentiment
+  return "neutral";
+}
+
 // Your existing POST function
 export async function POST(request) {
   try {
@@ -274,6 +295,7 @@ export async function POST(request) {
           description: pendingTicket.description,
           category: ticketCategory,
           priority: pendingTicket.priority || "medium",
+          sentiment: pendingTicket.sentiment || "neutral",
           assignedAgent: bestAgent?.agent._id || null,
         });
         existingConversation.pendingTicket = {
@@ -421,6 +443,7 @@ export async function POST(request) {
         originalRequest: userQuestion,
         category: detectTicketCategory(userQuestion),
         priority: detectTicketPriority(ticketContext),
+        sentiment: detectTicketSentiment(ticketContext),
         createdAt: new Date(),
       };
     }

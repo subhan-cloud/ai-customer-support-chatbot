@@ -7,6 +7,26 @@ import Ticket from "@/models/Ticket";
 import Customer from "@/models/Customer";
 import Admin from "@/models/Admin";
 
+function detectTicketSentiment(message) {
+  const text = message.toLowerCase();
+
+  // Frustrated sentiment
+  if (
+    /angry|frustrated|furious|terrible|worst|disappointed|unacceptable|fed up|ridiculous|waste of time|very upset/.test(text)
+  ) {
+    return "frustrated";
+  }
+
+  // Positive sentiment
+  if (
+    /thank you|thanks|great|excellent|awesome|happy|appreciate|wonderful|satisfied/.test(text)
+  ) {
+    return "positive";
+  }
+
+  return "neutral";
+}
+
 export async function POST(request) {
   try {
     const cookieStore = await cookies();
@@ -82,11 +102,14 @@ export async function POST(request) {
     const bestAgent = rankedAgents[0] || null;
 
     const ticket = await Ticket.create({
-  customer: customer._id,
-  subject: subject.trim(),
-  description: description.trim(),
-  assignedAgent: bestAgent?.agent._id || null,
-});
+      customer: customer._id,
+      subject: subject.trim(),
+      description: description.trim(),
+      sentiment: detectTicketSentiment(
+  `${subject} ${description}`
+),
+      assignedAgent: bestAgent?.agent._id || null,
+    });
 
     return NextResponse.json(
       {
