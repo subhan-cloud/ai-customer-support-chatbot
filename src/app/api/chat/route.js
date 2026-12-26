@@ -85,6 +85,7 @@ async function verifyConversationAccess(request, sessionId, conversation) {
 }
 
 async function verifyCustomer(request) {
+
   const token = request.cookies.get("customerToken")?.value;
 
   if (!token) {
@@ -266,7 +267,10 @@ export async function POST(request) {
         const ticketCategory = pendingTicket.category || "general";
 
         const matchingAgents = availableAgents.filter((agent) =>
-          agent.skills?.includes(ticketCategory)
+          agent.skills?.some(
+            (skill) =>
+              skill.toLowerCase() === ticketCategory.trim().toLowerCase()
+          )
         );
 
         const rankedAgents = await Promise.all(
@@ -290,11 +294,11 @@ export async function POST(request) {
         const bestAgent = rankedAgents[0] || null;
 
         const finalPriority =
-  pendingTicket.priority === "urgent"
-    ? "urgent"
-    : pendingTicket.sentiment === "frustrated"
-      ? "high"
-      : pendingTicket.priority || "medium";
+          pendingTicket.priority === "urgent"
+            ? "urgent"
+            : pendingTicket.sentiment === "frustrated"
+              ? "high"
+              : pendingTicket.priority || "medium";
 
         const ticket = await Ticket.create({
           sessionId,
