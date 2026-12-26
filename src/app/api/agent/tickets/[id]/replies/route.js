@@ -3,6 +3,7 @@ import connectDB from "@/lib/mongodb";
 import Ticket from "@/models/Ticket";
 import { verifyAgent } from "@/lib/agentAuth";
 import AgentActivity from "@/models/AgentActivity";
+import Conversation from "@/models/Conversation";
 
 export async function POST(request, { params }) {
     try {
@@ -57,6 +58,23 @@ export async function POST(request, { params }) {
         });
 
         await ticket.save();
+
+        if (ticket.sessionId) {
+            const conversation = await Conversation.findOne({
+                sessionId: ticket.sessionId,
+            });
+
+            if (conversation) {
+                conversation.messages.push({
+                    role: "agent",
+                    text: message.trim(),
+                    senderId: agent.agentId,
+                });
+
+                await conversation.save();
+            }
+        }
+
         await AgentActivity.create({
             agent: agent.agentId,
             type: "ticket_reply",

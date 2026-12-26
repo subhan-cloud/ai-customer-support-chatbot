@@ -297,6 +297,7 @@ export async function POST(request) {
       : pendingTicket.priority || "medium";
 
         const ticket = await Ticket.create({
+          sessionId,
           customer: customer._id,
           subject: pendingTicket.subject,
           description: pendingTicket.description,

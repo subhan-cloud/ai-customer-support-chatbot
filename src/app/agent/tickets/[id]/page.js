@@ -15,6 +15,7 @@ export default function AgentTicketDetailsPage() {
     const [successMessage, setSuccessMessage] = useState("");
     const [replyMessage, setReplyMessage] = useState("");
     const [isSendingReply, setIsSendingReply] = useState(false);
+    const [isGeneratingReply, setIsGeneratingReply] = useState(false);
 
     useEffect(() => {
         async function fetchTicket() {
@@ -96,6 +97,39 @@ export default function AgentTicketDetailsPage() {
         }
     }
 
+    async function handleGenerateReply() {
+        if (replyMessage.trim()) {
+            const confirmed = window.confirm(
+                "Replace your current reply with an AI-generated reply?"
+            );
+
+            if (!confirmed) return;
+        }
+        try {
+            setIsGeneratingReply(true);
+            setError("");
+
+            const response = await fetch(
+                `/api/agent/tickets/${id}/suggest-reply`,
+                {
+                    method: "POST",
+                }
+            );
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Failed to generate reply.");
+            }
+
+            setReplyMessage(data.suggestion);
+        } catch (error) {
+            setError(error.message);
+        } finally {
+            setIsGeneratingReply(false);
+        }
+    }
+
     async function handleSendReply() {
         if (!replyMessage.trim()) return;
 
@@ -139,7 +173,7 @@ export default function AgentTicketDetailsPage() {
         return <div className="p-8 text-gray-500">Loading ticket...</div>;
     }
 
-    if (error) {
+    if (error && !ticket) {
         return <div className="p-8 text-red-600">{error}</div>;
     }
 
@@ -262,6 +296,22 @@ export default function AgentTicketDetailsPage() {
                         )}
                         {/* Agent Reply Input */}
                         <div className="mt-6 border-t border-gray-200 pt-5">
+                            {error && (
+                                <div className="mb-3 rounded-lg bg-red-100 p-3 text-sm text-red-700">
+                                    {error}
+                                </div>
+                            )}
+                            <button
+                                onClick={handleGenerateReply}
+                                disabled={
+                                    isSendingReply ||
+                                    isGeneratingReply ||
+                                    ["resolved", "closed"].includes(ticket.status)
+                                }
+                                className="mb-3 rounded-lg bg-purple-600 px-4 py-2 text-sm font-medium text-white hover:bg-purple-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {isGeneratingReply ? "Generating..." : "Generate AI Reply"}
+                            </button>
                             <textarea
                                 value={replyMessage}
                                 onChange={(e) => setReplyMessage(e.target.value)}

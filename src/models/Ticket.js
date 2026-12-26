@@ -3,6 +3,10 @@ import mongoose from "mongoose";
 
 const ticketSchema = new mongoose.Schema(
   {
+    sessionId: {
+      type: String,
+      default: null,
+    },
     customer: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
@@ -37,10 +41,10 @@ const ticketSchema = new mongoose.Schema(
     },
 
     sentiment: {
-  type: String,
-  enum: ["positive", "neutral", "frustrated"],
-  default: "neutral",
-},
+      type: String,
+      enum: ["positive", "neutral", "frustrated"],
+      default: "neutral",
+    },
 
     status: {
       type: String,
